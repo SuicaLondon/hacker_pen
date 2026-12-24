@@ -13,6 +13,7 @@ struct HackerPenApp: App {
             ReaderWindow(services: services)
                 .environment(services.settings)
         }
+        .commands { ReaderCommands() }
         #if os(macOS)
         .defaultSize(width: 1200, height: 800)
         #endif
