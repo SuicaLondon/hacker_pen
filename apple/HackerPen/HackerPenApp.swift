@@ -10,10 +10,19 @@ struct HackerPenApp: App {
 
     var body: some Scene {
         WindowGroup {
+            ReaderWindow(services: services)
+                .environment(services.settings)
+        }
+        #if os(macOS)
+        .defaultSize(width: 1200, height: 800)
+        #endif
+
+        #if os(macOS)
+        Settings {
             SettingsView()
                 .environment(services.settings)
-                .tint(.brand)
         }
+        #endif
     }
 
     private static func makeServices() -> Services {
