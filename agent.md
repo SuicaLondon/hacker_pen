@@ -42,7 +42,7 @@ The rest of this guide is about the Flutter app, except for Git Hygiene.
 - Hacker News data access uses `http`, repository classes, and `cached_query` for in-memory server-state caching.
 - Detail pages can use `webview_flutter` where embedded web content is required.
 - AI settings and secrets use `shared_preferences` and `flutter_secure_storage`.
-- Supported platform targets are iOS, Android, macOS, Linux, and Windows. Flutter Web is intentionally unsupported.
+- Supported platform targets are Android, Linux, and Windows. Apple platforms have the native app, and Flutter Web is intentionally unsupported.
 
 ## Toolchain
 
@@ -67,9 +67,7 @@ fvm flutter test
 Run targets:
 
 ```sh
-fvm flutter run -d ios
 fvm flutter run -d android
-fvm flutter run -d macos
 fvm flutter run -d linux
 fvm flutter run -d windows
 ```
@@ -150,8 +148,6 @@ Network requests are cached in memory with `cached_query`. Keep cache keys stabl
 ## Platform Notes
 
 - Android requires `android.permission.INTERNET` in the main manifest because the app calls the Hacker News API.
-- macOS requires `com.apple.security.network.client` in entitlements for sandboxed network access.
-- iOS uses the default network policy for HTTPS requests to the Hacker News API.
 - Web is intentionally removed.
 
 ## Git Hygiene
@@ -179,5 +175,4 @@ Do not commit:
 - `.fvm/`
 - `build/`
 - IDE workspace state such as `.idea/` and `xcuserdata/`
-- generated Flutter environment files such as `Generated.xcconfig` and `flutter_export_environment.sh`
 - local Android files such as `local.properties`
