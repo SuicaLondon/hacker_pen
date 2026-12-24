@@ -1,117 +1,68 @@
 # Apple platform release readiness
 
-Updated: October 5, 2026.
+Updated: December 25, 2026.
 
-This release prepares the existing Hacker Pen features for iPad and the native
-Flutter macOS app. It does not add posting, messaging, accounts, a paid AI
-service, or independent multiwindow state. App Store submission is not complete
-and must wait for the open requirements below.
+The app for iPhone, iPad and Mac is the native SwiftUI app in `apple/`. It is not
+ready for the App Store until the open requirements below are resolved.
 
-## Validation limits
+## What has been checked
 
-Run the development checks in `README.md` for the current revision. Flutter
-widget tests use a fake native WebView and do not verify website interaction,
-platform signing, or secure-storage behavior on physical devices.
+The checks in `README.md` pass on this revision. The app was also used by hand and
+by script on iOS 27.3 simulators of iPhone 18 Pro, iPad Pro 11-inch, iPad mini
+and iPhone Duo, and on a Mac with macOS 27.3.
 
-Previous local checks produced an unsigned Mac Debug build, an ad hoc arm64 Mac
-Release build, and an arm64 iPad simulator build. The local Mac trial omitted
-the Keychain access group. These checks do not establish distribution readiness;
-properly provisioned builds, signed Keychain testing, and interactive native
-validation remain pending.
+These things have not been checked:
 
-With the pinned Flutter 3.41.9 toolchain, the earlier Xcode 27 simulator build
-encountered a multi-architecture framework verification failure. An explicit
-arm64 destination with `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES` succeeded. No SDK patch
-or source architecture override is included. See the recorded upstream context:
-[Flutter issue #188461](https://github.com/flutter/flutter/issues/188461) and
-[fix #188625](https://github.com/flutter/flutter/pull/188625).
+- iOS, iPadOS and macOS 26. The project sets them as the minimum, but only
+  version 27 was available. Parts that need 27 have a fallback that has never run.
+- Signed builds and physical devices. The Mac build was signed ad hoc and
+  without the Keychain access group, so saving a key on a Mac is untested.
+- Requests to real AI providers. The tests use made-up answers.
 
 ## Prepared in the repository
 
-- Preserve the existing iOS bundle ID, `dev.suica.hackerPen`, and developer team.
-  The macOS target now uses the same identity and the display name Hacker Pen.
-  Its automatic signing uses Apple Development instead of the template's ad hoc
-  identity. Unsigned native checks may override `CODE_SIGNING_ALLOWED=NO`.
-  Registration, distribution certificates, and provisioning must still be
-  checked in the developer account before a signed archive is produced.
-- Use the News category for the macOS bundle. Replace the macOS template icon
-  with the existing custom iOS icon at every required Mac size.
-- Keep macOS App Sandbox and outgoing-network access enabled. Apply the same
-  web-content-only ATS exception already used on iOS, so embedded third-party
-  article websites have consistent behavior. This is not a broad native-network
-  ATS exemption; explain the arbitrary article-site requirement in review notes.
-- Enable Keychain Sharing for the app targets. iOS Debug, Profile, and Release
-  reference `Runner/Runner.entitlements`; macOS Debug/Profile and Release use
-  their existing entitlement files. Their empty `keychain-access-groups` arrays
-  follow the installed `flutter_secure_storage_darwin` instructions and use the
-  signed app's default access group without introducing a custom App Group.
-  Configuration alone does not establish that signed key storage works.
-- Start the Mac window with 1200 × 800 points of content and a 360 × 480 minimum.
-- Require macOS 12 or later for the app and native dependency targets. The
-  installed Xcode 27 toolchain rejects deployment targets below macOS 12; the
-  Podfile raises older plugin targets during installation without editing
-  generated Pods projects.
-- Prepare English store-copy and review-note drafts in `app-store-metadata.md`.
-  No App Store Connect record or public website has been created or updated.
+- The bundle ID `dev.suica.hackerPen` and the developer team are the same as
+  before. One target builds the iOS and the macOS app. Registration, distribution
+  certificates and provisioning still have to be checked in the developer account
+  before an archive can be signed.
+- The version starts at 0.1.0 (1). Raise it above the last uploaded build if
+  App Store Connect already has one.
+- The app is in the News category and uses the existing icon at every size.
+- The Mac app runs in the App Sandbox with outgoing network access only.
+- `NSAllowsArbitraryLoadsInWebContent` lets article pages load over HTTP, because
+  the app has no influence on the sites that stories link to. The app tries HTTPS
+  first. For the summary of a site without HTTPS, it loads the page once more in a
+  web view that is not on the screen. Requests to Hacker News and the AI providers
+  always use HTTPS. Explain this in the review notes.
+- API keys are in the Keychain. The Mac app has the Keychain access group for
+  that in `apple/Config/HackerPen-macOS.entitlements`.
+- `app-store-metadata.md` has drafts of the store texts and review notes. No App
+  Store Connect record or public website has been created or updated.
 
-## Platform behavior to validate
+## Behavior to validate on devices
 
-News is the entry point. Selecting a story opens its linked article or self-post;
-comments and summary open from that article's header in an optional inspector.
-The inspector starts closed and never replaces its parent article. Closing the
-article closes its inspector and returns to News. Both supporting sidebars can
-collapse; the article has no separate visibility toggle.
+`README.md` describes the layouts and the shortcuts. Check at least these:
 
-Phones keep the original interface in portrait and landscape, including the
-collapsible headers, hideable floating action dock, Comments/Summary bottom
-sheets, and existing immersive-reading preference. Device routing uses the iOS
-device idiom rather than inferring a phone or tablet from window dimensions.
-An iPad keeps one workspace owner across resizing and uses the original phone
-presentation below 840 logical pixels. Mac retains desktop controls at every
-supported window width.
+- iPhone upright: the header of an article hides while you scroll down, a swipe
+  from the edge leads back, and the sheet with the comments opens at both heights.
+- iPhone on its side: the same, but the sheet has only its full height. A large
+  iPhone has two columns there instead of a sheet, and its header stays.
+- iPad in both orientations, in Split View, and in a window that you resize
+  without a break. The article, its web page and all scroll positions stay.
+- iPhone Duo closed, half open and open, with an article and its comments. The
+  simulator does all of this, but do not advertise iPhone Duo before a test on
+  the device.
+- Mac from the smallest to the largest window, in full screen, with the
+  keyboard, a mouse and a trackpad. Drag an edge of the window slowly and fast,
+  with and without an article and its panel.
+- Several windows on iPad and Mac. Each has its own feed, article and panel.
+- VoiceOver and the largest text sizes.
+- A change of the model, a key or the language in the settings discards the
+  current summary and translations. It starts no AI request by itself.
 
-At 1120 logical pixels and above, News, Article, and Inspector can appear
-together. At 840–1119, opening the inspector temporarily collapses News;
-closing it restores News only if the user had it enabled. Below 840, navigation
-is News → Article. Narrow iPad uses the original draggable bottom sheets; narrow
-Mac uses an attached inspector over the mounted article. An open iPad sheet
-automatically becomes a right-side inspector when widened and a sheet when
-narrowed, preserving the selected story, mounted WebView, content, and panel
-scroll positions.
-Changing story keeps an open inspector and its Comments/Summary tab, following
-the new article. Selecting another story does not automatically request AI.
-Visibility is transient and is not stored between launches. Desktop panes share
-one aligned toolbar row without a global Hacker Pen toolbar or a repeated
-article title in the inspector. News retains its directly clickable category
-strip below the toolbar. Larger windows retain denser rows and a selected-story
-accent. Reading, profiles, summaries, translations, settings, and key management
-must remain usable at every supported width.
-
-Check hardware-keyboard shortcuts on Mac and iPad: Command + R refreshes the
-story list, Command + comma opens settings, Command + B toggles News,
-Command + Shift + B toggles the selected article's inspector. Command + [ or
-unmodified Escape dismisses the inspector before closing the article. Other
-platforms use Control in place of Command. On Mac, the application menu's
-Settings… item and Command + comma open one dedicated settings window; repeat
-activation fronts the existing window. Settings use desktop forms and dialogs,
-leaving reading untouched. Check saved model/key/language changes in the reading
-window and discard stale AI results without reloading the article or making
-automatic AI requests. The status-bar extension preference remains on iOS.
-Native View menu commands route these shortcuts while web content owns focus;
-they are disabled while Settings is active. File → Close Window uses the native
-responder chain and Command + W.
-
-On iPad, test portrait, landscape, Split View, Stage Manager, and continuous
-resizing without losing the selected story or breaking navigation. On Mac, test
-the starting size, the minimum size, full screen, keyboard input, pointer input,
-and trackpad scrolling. A stable multiwindow experience is not promised by this
-release.
-
-The requested iPhone Duo support is limited to adaptable sizes in this release.
-Device-specific implementation and validation are deferred until after launch.
-Do not advertise verified compatibility based solely on size tests.
-
-The in-app privacy policy is bundled from `assets/privacy_policy.txt` and is available under Settings > Privacy > Privacy Policy without a network request. Publish this same text at a public HTTPS URL for the App Store Connect Privacy Policy field.
+The privacy policy comes with the app from `assets/privacy_policy.txt` and is
+under Settings > Privacy > Privacy Policy. On the Mac it is on the Privacy tab.
+Publish the same text at a public HTTPS address for App Store Connect.
 
 ## Public privacy and support information: pending
 
@@ -127,9 +78,9 @@ The in-app privacy policy is bundled from `assets/privacy_policy.txt` and is ava
 
 ## Hacker News content controls: deferred
 
-Hacker Pen is a read-only client for public Hacker News data. It does not offer posting, messaging, or an app account. Its comment loader excludes items marked `deleted` or `dead` by Hacker News.
+Hacker Pen is a read-only client for public Hacker News data. It does not offer posting, messaging, or an app account. The story lists and the comments leave out items marked `deleted` or `dead` by Hacker News. A story that is removed later stays until the list is refreshed.
 
-Do not claim that the app already provides reporting or author blocking. Those features are absent. The story-list and profile paths also need a consistent review of upstream deletion and moderation flags. Apple Guideline 1.2 does not state a blanket exception for third-party read-only clients.
+Do not claim that the app already provides reporting or author blocking. Those features are absent. Apple Guideline 1.2 does not state a blanket exception for third-party read-only clients.
 
 The user has deferred reporting and local author blocking from this adaptation.
 Before submission, provide a working public contact, decide how users report
@@ -140,16 +91,6 @@ guarantee of compliance.
 
 ## Signed builds and device validation: pending
 
-The initial Mac build could not find a development provisioning profile for
-`dev.suica.hackerPen`. Account provisioning has not been performed. A subsequent
-Debug build succeeded with `CODE_SIGNING_ALLOWED=NO`; it does not establish
-signed Keychain behavior, verified runtime usability, or distribution readiness.
-The current toolbar/mobile revision also produced an arm64 local Release trial that passed
-deep/strict ad hoc signature verification and launched on the current Mac.
-Temporary signing entitlements omitted the Keychain access group. A local trial
-does not replace a correctly provisioned signed build, native interaction
-verification, or signed Keychain testing.
-
 - Test signed builds on a physical iPhone, a physical iPad, and Mac. Cover
   offline use, failed article pages, missing or invalid AI keys, exhausted
   provider quotas, and returning while requests are pending.
@@ -157,9 +98,10 @@ verification, or signed Keychain testing.
   replace it, remove it, and verify removal after relaunch. Use a dedicated test
   credential; never include an API key in source, screenshots, logs, or this doc.
   Validate entitlement expansion and provisioning against the signed archive.
-- Check the archive's privacy report. The installed secure-storage, preferences,
-  and WebView plugins already include privacy manifests; verify that their
-  manifests are bundled and that the final report matches actual app behavior.
+- Check the archive's privacy report against the behavior of the app.
+  `apple/HackerPen/PrivacyInfo.xcprivacy` declares `UserDefaults`, the only API
+  in the app that needs a reason, and no tracking. It does not list any collected
+  data yet, because the App Privacy answers are still open.
 - Give App Review working access to advertised AI functionality. Supply a
   funded, revocable review credential securely in App Store Connect for at least
   one tested provider, with setup instructions and billing disclosure. Do not

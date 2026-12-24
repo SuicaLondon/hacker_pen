@@ -2,7 +2,37 @@
 
 ## Project
 
-Hacker Pen is a Flutter app for reading Hacker News. The project intentionally does not support Flutter Web; do not recreate or commit a `web/` directory.
+Hacker Pen is an app for reading Hacker News. There are two code bases:
+
+- `apple/`: the native SwiftUI app for iPhone, iPad and Mac.
+- Everything else: the Flutter app for Android, Linux and Windows.
+
+The project intentionally does not support Flutter Web; do not recreate or commit a `web/` directory.
+
+## Apple App
+
+Stack: SwiftUI, Swift 6, Observation, WebKit's `WebView` and `WebPage`, the Keychain, `UserDefaults` and Swift Testing. Do not add third-party packages.
+
+- One multiplatform target runs on iOS, iPadOS and macOS 26 or later. Put newer API behind `if #available` and keep a version for 26.
+- Requests, parsing, settings and the state of a window belong in the `HackerPenKit` package. Views in `HackerPen/` only show them.
+- The layout follows the size of the window and never the device. `Reader.Room` decides what fits side by side.
+- Take colors from `Assets.xcassets/Palette` and distances from `Spacing`. The app is dark only, but every color needs a light value too.
+- Use text styles, so that text follows the size the reader has chosen. Things to press are at least 44 points on iOS.
+- Texts for the reader go through `Localizable.xcstrings`. Counts need a singular form.
+- Tests never use a real API key and never ask Hacker News or an AI provider. The package tests use `FakeServer` and `LocalServer`. The UI tests start the app with `-fixtures`, but articles still load from the web.
+
+Run these before handing off changes:
+
+```sh
+cd apple
+swift test --package-path HackerPenKit
+xcodebuild build -project HackerPen.xcodeproj -scheme HackerPen -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project HackerPen.xcodeproj -scheme HackerPen -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:HackerPenUITests
+```
+
+When you change a layout, run the UI tests on an iPad simulator too. CI does the same in `.github/workflows/apple.yml`.
+
+The rest of this guide is about the Flutter app, except for Git Hygiene.
 
 ## Tech Stack
 
@@ -29,7 +59,7 @@ Common commands:
 
 ```sh
 fvm flutter pub get
-fvm dart format lib test
+fvm dart format lib test tool
 fvm flutter analyze
 fvm flutter test
 ```
@@ -58,13 +88,20 @@ lib/
   src/
     app.dart
     core/
+      ai/
       api/
+      design_system/
       domain/
+      navigation/
+      platform/
+      settings/
       theme/
       utils/
     features/
       item_detail/
       items/
+      reading/
+      settings/
 ```
 
 Guidelines:
@@ -95,6 +132,7 @@ CI is defined in `.github/workflows/flutter.yml` and should run:
 
 ```sh
 fvm flutter pub get
+fvm dart format --output=none --set-exit-if-changed lib test tool
 fvm flutter analyze
 fvm flutter test
 ```
@@ -102,7 +140,7 @@ fvm flutter test
 The minimum expected local verification before handing off changes is:
 
 ```sh
-fvm dart format lib test
+fvm dart format lib test tool
 fvm flutter analyze
 fvm flutter test
 ```

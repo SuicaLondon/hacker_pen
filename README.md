@@ -1,80 +1,96 @@
 # hacker_pen
 
-A Hacker News reader built with Flutter for phones, iPad, and Mac.
+A Hacker News reader for iPhone, iPad, Mac, Android, Linux and Windows.
 
-## Apple platforms
+iPhone, iPad and Mac have a native SwiftUI app in [apple/](apple). The other
+platforms use the Flutter app in this folder.
 
-The iPhone app, iPad app, and native Flutter macOS app use the existing
-`dev.suica.hackerPen` identity. iOS supports iPhone and iPad from iOS 15; the
-macOS target starts at macOS 12 to match the installed Xcode toolchain. These
-deployment targets do not replace testing on supported devices and current
-operating systems.
+## Apple app
 
-Phones retain the original reading interface in portrait and landscape: the
-collapsible feed and article headers, hideable floating action dock, and
-Comments/Summary bottom sheets. iPad uses the same presentation below 840 logical
-pixels and a reading workspace at larger widths. macOS uses desktop controls at
-every supported window width.
+The app needs iOS, iPadOS or macOS 26. Open `apple/HackerPen.xcodeproj` in Xcode
+27.2 or later and run the HackerPen scheme. One target covers all three systems,
+and there are no third-party packages. The bundle ID is still
+`dev.suica.hackerPen`, but the app does not import keys or settings from the
+Flutter version.
 
-The Mac/iPad workspace adapts to the available width in logical pixels:
+A simulator needs no signing. To run the app on a Mac or a device, choose your
+own team and a bundle ID of your own under Signing & Capabilities, and do not
+commit that change. The Mac app needs this too, because its Keychain access group
+requires a provisioning profile.
 
-| Available width | Layout |
+### Layout
+
+News is the story list. The panel has the comments and the summary of the open
+article.
+
+| Window | Layout |
 | --- | --- |
-| Below 840 | News → Article; iPad uses the original draggable bottom sheets, Mac an attached inspector |
-| 840–1119 | News + Article, or Article + Inspector when the inspector is open |
-| 1120 or more | News + Article + optional Inspector |
+| iPhone, closed iPhone Duo, narrow iPad window | One screen at a time, with a tab for each feed and the panel in a resizable sheet |
+| iPad, open iPhone Duo, large iPhone on its side | News and article, or article and panel |
+| Half-open iPhone Duo with iOS 27.1 | Article on one side of the fold, panel on the other |
+| Mac below 720 points | One thing at a time |
+| Mac from 720 points | News and article, or article and panel |
+| iPad or Mac from 1100 points | News, article and panel |
 
-News is the entry point. Selecting a story opens its linked article or self-post.
-Comments and summary belong to that article and open from its header in an
-optional inspector, initially closed. The article stays visible while its
-inspector is open; it has no independent visibility toggle. Closing the article
-also closes the inspector and returns to News.
+Where only two columns fit, opening the panel hides News until the panel closes.
+Choosing another story keeps the panel open, but a new summary waits until you
+ask for it. Resizing, turning and folding keep the article, its web page and all
+scroll positions.
 
-News and the inspector can each be collapsed. At intermediate widths, opening
-the inspector temporarily hides News; closing it restores News only if it was
-previously enabled. Selecting another story keeps an open inspector and its
-selected Comments/Summary tab, following the new article. A newly selected
-article's summary requires the explicit Generate action.
-
-Desktop panes share one aligned toolbar row. News keeps its directly clickable
-Top/New/Best/Ask/Show category strip below that row. The article toolbar owns
-Comments/Summary actions; the inspector shows its tabs without repeating the
-article title. Larger windows use denser story rows.
-
-Resizing an iPad converts an open bottom sheet into the article inspector and
-back, preserving the selected article, mounted WebView, panel content, and scroll
-positions. Sidebar choices last for the current session and are not synced or
-saved between launches.
-
-On Mac, **Hacker Pen → Settings…** and **Command + comma** open a dedicated
-settings window, leaving the reading window intact. Settings use desktop forms
-and dialogs. The phone-only status-bar extension preference remains on iOS.
-
-The Mac window starts with 1200 × 800 points of content and can shrink to
-360 × 480 points. iPad supports portrait, landscape, and resizing; this release
-does not promise independent state across multiple app windows. Existing
-reading, comments, profiles, optional AI, and settings remain in scope.
-
-On Mac and iPad hardware keyboards, use Command for the shortcuts below. Other
-platforms use Control. Escape also goes back without a modifier.
+Every window has its own feed, article and panel. A launch always starts with
+Top Stories. The app is dark only. Its colors already have light values for a
+later version.
 
 | Shortcut | Action |
 | --- | --- |
-| Command + R | Refresh the story list |
-| Command + , | Open settings |
-| Command + B | Toggle News |
-| Command + Shift + B | Toggle the article inspector |
-| Command + [ or Escape | Dismiss the inspector, then close the article |
+| Command + R | Refresh the stories |
+| Command + , | Open the settings |
+| Command + B | Show or hide News |
+| Command + Shift + B | Show or hide the panel |
+| Command + [ | Close the profile, then the panel, then the article |
+| Escape | Close the panel, then the article |
 
-Mac View menu commands keep shortcuts available while web content has focus.
-**File → Close Window** uses **Command + W**, including in Settings.
+### Source layout
 
-Apple submission material is drafted in [docs/app-store-metadata.md](docs/app-store-metadata.md).
-Open requirements and device validation are tracked in
-[docs/app-store-readiness.md](docs/app-store-readiness.md). This is preparation
-work, not a submitted or submission-ready release.
+- `apple/HackerPenKit/`: a Swift package with everything that is not a view, such
+  as Hacker News and AI requests, settings, text parsing and the state of a
+  window.
+- `apple/HackerPen/`: the views, with one folder for each part of the screen.
+  `Window/` has the layouts, and `Design/` has the spacing, fonts and shared
+  parts. The colors are in `Assets.xcassets/Palette/`.
+- `apple/HackerPenUITests/`: the main flows on a phone and on a wide screen.
 
-## Source layout
+### Checks
+
+```sh
+cd apple
+swift test --package-path HackerPenKit
+xcodebuild test -project HackerPen.xcodeproj -scheme HackerPen \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -only-testing:HackerPenUITests
+```
+
+In Xcode, Command + U on a simulator runs both. Run the UI tests on an iPad
+simulator as well, because some of them need a wide screen. They start the app
+with `-fixtures`, which replaces the Keychain and the answers of Hacker News and
+OpenAI with made-up data. Articles still load from the web. The same argument is
+handy when you try something without an API key.
+
+CI runs the package tests, a Mac build, and the UI tests on an iPhone and an iPad.
+
+### App Store
+
+Submission texts are drafted in
+[docs/app-store-metadata.md](docs/app-store-metadata.md). What is still missing
+is listed in [docs/app-store-readiness.md](docs/app-store-readiness.md). The app
+is not ready to submit yet.
+
+## Flutter app
+
+The Flutter app runs on Android, Linux and Windows. It shows one screen at a time
+on all of them. With a keyboard, Escape or Control + [ goes back.
+
+### Source layout
 
 - `lib/src/core/`: shared API clients, AI configuration, platform bridges,
   reading preferences, design-system components, and utilities.
@@ -85,7 +101,7 @@ work, not a submitted or submission-ready release.
 - `lib/src/features/*/presentation/cubit/`: feature state and async operations.
 - `test/`: matching core/feature tests and shared fakes in `test/support/`.
 
-## Development checks
+### Checks
 
 Use the Flutter SDK pinned in `.fvmrc`:
 
@@ -107,16 +123,15 @@ fvm dart format --output=none --set-exit-if-changed lib test tool
 
 ## AI setup
 
-1. Open **Settings → Providers & keys → Add API key**.
-2. Choose **OpenAI**, **Anthropic**, or **Gemini** and save that provider's key.
-3. Return to **Active model**, choose a configured provider, then select a model
-   from the available fast and lightweight recommendations. The active selection changes only after selecting a model.
+1. Open **Settings → Providers & keys** and add a key for OpenAI, Anthropic or
+   Gemini. The Mac app has both steps on the **AI** tab of its settings.
+2. Open **Active model** and choose a model. Adding or replacing a key does not
+   switch the active model.
 
-Each provider's key is stored separately in secure storage. Adding or replacing a
-key does not switch the active model. Anthropic uses the native Messages API;
-Gemini uses the native generateContent API. API Trust remains hidden.
+The app stores one key per provider in the Keychain or the secure storage of the
+system, and sends it only to that provider. Anthropic uses the native Messages
+API and Gemini the native generateContent API.
 
-Only one key is stored per provider. Providers with a saved key are omitted from
-the add-key picker; use the saved entry to replace or remove a key. The model
-picker prioritizes Luna, Mini/Nano, Haiku, and Flash/Flash-Lite, showing only models
-returned by the provider and collapsing dated duplicates.
+Both apps offer a short list of fast, inexpensive models, and only those that the
+provider returns for your key. The Apple list is in
+`apple/HackerPenKit/Sources/HackerPenKit/AI/ModelCatalog.swift`.

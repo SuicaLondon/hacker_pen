@@ -1,0 +1,78 @@
+name: Apple
+
+on:
+  pull_request:
+    paths:
+      - apple/**
+      - assets/privacy_policy.txt
+      - .github/workflows/apple.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apple/**
+      - assets/privacy_policy.txt
+      - .github/workflows/apple.yml
+
+env:
+  # The newest Xcode on the runner that also has its simulators there.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+defaults:
+  run:
+    working-directory: apple
+
+jobs:
+  package-and-mac:
+    name: Package tests and Mac build
+    runs-on: xcode-27
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Test the package
+        run: swift test --package-path HackerPenKit
+
+      - name: Build the Mac app
+        run: >-
+          xcodebuild build
+          -project HackerPen.xcodeproj
+          -scheme HackerPen
+          -destination 'generic/platform=macOS'
+          CODE_SIGNING_ALLOWED=NO
+
+  ui-tests:
+    name: UI tests (${{ matrix.device }})
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          - iPhone 18 Pro
+          - iPad Pro 11-inch (M5)
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # Simulators sometimes stall for half a minute, so a failed test gets two more tries.
+      - name: Run the UI tests
+        run: >-
+          xcodebuild test
+          -project HackerPen.xcodeproj
+          -scheme HackerPen
+          -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.2'
+          -only-testing:HackerPenUITests
+          -retry-tests-on-failure
+          -test-iterations 3
+          -resultBundlePath ui-tests.xcresult
+
+      - name: Keep the results of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: UI tests (${{ matrix.device }})
+          path: apple/ui-tests.xcresult
