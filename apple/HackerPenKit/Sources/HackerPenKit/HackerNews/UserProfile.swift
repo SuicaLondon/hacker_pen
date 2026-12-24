@@ -1,6 +1,6 @@
 public import Foundation
 
-public struct UserProfile: Identifiable, Hashable, Sendable {
+public struct UserProfile: Hashable, Sendable {
     public let id: String
     public let joined: Date
     public let karma: Int

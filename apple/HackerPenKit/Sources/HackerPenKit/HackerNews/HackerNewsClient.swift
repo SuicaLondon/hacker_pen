@@ -16,12 +16,12 @@ public struct HackerNewsClient: Sendable {
     private let items = RequestCache<Int, Item>(lifetime: .seconds(60), capacity: 4_000)
     private let profiles = RequestCache<String, UserProfile?>(lifetime: .seconds(60), capacity: 200)
 
-    public init(transport: any HTTPTransport) {
+    init(transport: any HTTPTransport) {
         self.transport = transport
     }
 
-    /// The IDs in a feed, best first. Hacker News returns up to 500.
-    func storyIDs(in feed: Feed, refresh: Bool = false) async throws -> [Int] {
+    /// The IDs in a feed, in the order of Hacker News. There are at most 500.
+    func storyIDs(in feed: Feed, refresh: Bool) async throws -> [Int] {
         try await storyIDs.value(for: feed, refresh: refresh) {
             try await fetch([Int].self, from: feed.path) ?? []
         }
@@ -46,7 +46,7 @@ public struct HackerNewsClient: Sendable {
         return story
     }
 
-    func comment(_ id: Int, refresh: Bool = false) async throws -> Comment? {
+    func comment(_ id: Int, refresh: Bool) async throws -> Comment? {
         guard case .comment(let comment) = try await item(id, refresh: refresh) else { return nil }
         return comment
     }

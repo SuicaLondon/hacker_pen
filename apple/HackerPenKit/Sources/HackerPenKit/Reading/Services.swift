@@ -3,7 +3,7 @@ public import Foundation
 /// What all windows of the app share.
 @MainActor
 public final class Services {
-    public let hackerNews: HackerNewsClient
+    let hackerNews: HackerNewsClient
     public let settings: AISettings
     let assistant: AIAssistant
 

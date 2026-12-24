@@ -20,8 +20,11 @@ struct AIClient: Sendable {
                 let (data, response) = try await transport.send(request)
                 switch response.statusCode {
                 case 200..<300: page = try api.modelPage(from: data)
-                // The request has nothing to get wrong except the key. Gemini answers 400 for a bad one.
-                case 400, 401, 403: throw AIFailure.keyRejected
+                case 400, 401, 403:
+                    // It is about the key, unless the provider explains something else, for example that it does not serve the country.
+                    let failure = Self.failure(status: response.statusCode, data: data)
+                    if case .provider = failure, !api.rejectsKey(status: response.statusCode, data: data) { throw failure }
+                    throw AIFailure.keyRejected
                 default: throw AIFailure.modelListUnavailable
                 }
             } catch is DecodingError {
@@ -48,6 +51,7 @@ struct AIClient: Sendable {
 
             let (data, response) = try await transport.send(request)
             guard 200..<300 ~= response.statusCode else {
+                guard !api.rejectsKey(status: response.statusCode, data: data) else { throw AIFailure.keyRejected }
                 throw Self.failure(status: response.statusCode, data: data)
             }
             let answer = try api.answer(from: data).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,7 +69,6 @@ struct AIClient: Sendable {
             struct Failure: Decodable { let message: String }
             let error: Failure
         }
-        if status == 401 { return .keyRejected }
         guard let message = try? JSONDecoder().decode(Response.self, from: data).error.message, !message.isEmpty else {
             return .connection(.status(status))
         }

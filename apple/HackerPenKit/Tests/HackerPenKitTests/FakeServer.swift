@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import HackerPenKit
 
 /// Answers requests from memory. Tests can fail them, hold them back, and see what was asked.
@@ -10,17 +11,13 @@ actor FakeServer: HTTPTransport {
     }
 
     private var answers: [String: Answer] = [:]
-    private var held: Set<String> = []
-    private var waiting: [String: [CheckedContinuation<Void, Never>]] = [:]
+    /// The paths whose answers wait, with a limit, so that a test that fails before `release` still ends.
+    private var held: [String: ContinuousClock.Instant] = [:]
     private(set) var requests: [URLRequest] = []
 
-    /// The paths that were asked for, such as `item/1.json`.
-    var paths: [String] {
-        requests.compactMap { $0.url.map(Self.path) }
-    }
-
+    /// How often a path such as `item/1.json` was asked for.
     func count(_ path: String) -> Int {
-        paths.count { $0 == path }
+        requests.count { $0.url.map(Self.path) == path }
     }
 
     func answer(_ path: String, _ body: String, status: Int = 200, headers: [String: String] = [:]) {
@@ -33,12 +30,11 @@ actor FakeServer: HTTPTransport {
 
     /// Makes requests for `path` wait until `release` is called.
     func hold(_ path: String) {
-        held.insert(path)
+        held[path] = .now + .seconds(20)
     }
 
     func release(_ path: String) {
-        held.remove(path)
-        waiting.removeValue(forKey: path)?.forEach { $0.resume() }
+        held[path] = nil
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -47,9 +43,7 @@ actor FakeServer: HTTPTransport {
         let path = Self.path(url)
         // The answer belongs to the moment of the request, even when it arrives later.
         let answer = answers[path]
-        if held.contains(path) {
-            await withCheckedContinuation { waiting[path, default: []].append($0) }
-        }
+        while let limit = held[path], .now < limit { try await Task.sleep(for: .milliseconds(1)) }
         guard let answer else { throw URLError(.notConnectedToInternet) }
         let response = HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!
         return (answer.body, response)
@@ -89,10 +83,11 @@ extension FakeServer {
     }
 }
 
-/// Waits until `condition` holds. A test that waits for something that never happens fails at its time limit.
-@MainActor
-func eventually(_ condition: () async -> Bool) async throws {
+/// Waits until `condition` holds. The test fails when that takes too long.
+func eventually(_ condition: () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    let limit = ContinuousClock.now + .seconds(20)
     while await !condition() {
+        try #require(.now < limit, "This took too long.", sourceLocation: sourceLocation)
         try await Task.sleep(for: .milliseconds(1))
     }
 }

@@ -1,7 +1,13 @@
 /// Loads a story's comments and hands them over in reading order while they arrive.
 struct DiscussionLoader: Sendable {
+    private enum Event: Sendable {
+        case arrival(Int, Comment?)
+        /// It is time to hand over what arrived since the last batch.
+        case delivery
+    }
+
     let client: HackerNewsClient
-    var maximumConcurrentRequests = 16
+    private let maximumConcurrentRequests = 16
     /// Keeps a large discussion from updating the screen for every single comment.
     var minimumTimeBetweenBatches: Duration = .milliseconds(80)
 
@@ -26,36 +32,48 @@ struct DiscussionLoader: Sendable {
         refresh: Bool,
         deliver: @Sendable ([ThreadedComment]) -> Void
     ) async throws {
-        try await withThrowingTaskGroup(of: (Int, Comment?).self) { group in
+        try await withThrowingTaskGroup(of: Event.self) { group in
             var order = ReadingOrder(topLevel: story.commentIDs)
             // A stack whose last element is the next comment to request, so that the top of the discussion loads first.
             var waiting = Array(story.commentIDs.reversed())
             var running = 0
             var batch: [ThreadedComment] = []
-            var lastDelivery: ContinuousClock.Instant?
+            var nextDelivery = ContinuousClock.now
+            var isDeliveryPlanned = false
 
             func startWaitingRequests() {
                 while running < maximumConcurrentRequests, let id = waiting.popLast() {
                     running += 1
-                    group.addTask { (id, try await client.comment(id, refresh: refresh)) }
+                    group.addTask { .arrival(id, try await client.comment(id, refresh: refresh)) }
                 }
             }
 
             startWaitingRequests()
-            while let (id, comment) = try await group.next() {
+            while running > 0, let event = try await group.next() {
                 try Task.checkCancellation()
-                running -= 1
-                waiting.append(contentsOf: (comment?.replyIDs ?? []).reversed())
-                startWaitingRequests()
+                switch event {
+                case .arrival(let id, let comment):
+                    running -= 1
+                    waiting.append(contentsOf: (comment?.replyIDs ?? []).reversed())
+                    startWaitingRequests()
 
-                batch += order.insert(comment, for: id)
-                let isDue = lastDelivery.map { $0.duration(to: .now) >= minimumTimeBetweenBatches } ?? true
-                if !batch.isEmpty, isDue || running == 0 {
+                    batch += order.insert(comment, for: id)
+                    if !batch.isEmpty, !isDeliveryPlanned {
+                        isDeliveryPlanned = true
+                        group.addTask { [nextDelivery] in
+                            try await Task.sleep(until: nextDelivery)
+                            return .delivery
+                        }
+                    }
+                case .delivery:
                     deliver(batch)
                     batch = []
-                    lastDelivery = .now
+                    isDeliveryPlanned = false
+                    nextDelivery = .now + minimumTimeBetweenBatches
                 }
             }
+            if !batch.isEmpty { deliver(batch) }
+            group.cancelAll()
         }
     }
 }
@@ -77,6 +95,7 @@ struct ReadingOrder {
     /// A stack whose last element is the next comment to read.
     private var unread: [Position]
     private var arrivals: [Int: Arrival] = [:]
+    private var readIDs: Set<Int> = []
 
     init(topLevel ids: [Int]) {
         unread = ids.reversed().map { Position(id: $0, parentID: nil, depth: 0) }
@@ -87,9 +106,12 @@ struct ReadingOrder {
         arrivals[id] = comment.map(Arrival.comment) ?? .hidden
 
         var readable: [ThreadedComment] = []
-        while let position = unread.last, let arrival = arrivals.removeValue(forKey: position.id) {
+        while let position = unread.last, arrivals[position.id] != nil || readIDs.contains(position.id) {
             unread.removeLast()
-            guard case .comment(let comment) = arrival else { continue }
+            // A comment that was moved can still be listed in its old place too.
+            guard readIDs.insert(position.id).inserted,
+                case .comment(let comment)? = arrivals.removeValue(forKey: position.id)
+            else { continue }
 
             if comment.text.isEmpty {
                 // Nothing to show, but its replies still belong to the discussion.

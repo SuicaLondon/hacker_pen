@@ -110,7 +110,7 @@ struct RequestCacheTests {
 
         async let first = client.story(1)
         async let second = client.story(1, refresh: true)
-        while await server.count("item/1.json") == 0 { await Task.yield() }
+        try await eventually { await server.count("item/1.json") > 0 }
         await server.release("item/1.json")
         let ids = try await [first?.id, second?.id]
         #expect(ids == [1, 1])
@@ -189,6 +189,17 @@ struct DiscussionTests {
         #expect(comments.map(\.comment.id) == [10, 12, 13])
         #expect(comments.map(\.depth) == [0, 1, 2])
         #expect(comments.map(\.parentID) == [nil, 10, 12])
+    }
+
+    @Test func `A comment that is listed in two places is shown once`() async throws {
+        await server.comment(10, kids: [11])
+        await server.comment(11, kids: [13])
+        await server.comment(12)
+        await server.comment(13)
+        #expect(try await load(story([10, 11, 12])).flatMap(\.self).map(\.comment.id) == [10, 11, 13, 12])
+
+        await server.comment(11, flag: "deleted")
+        #expect(try await load(story([10, 11, 12])).flatMap(\.self).map(\.comment.id) == [10, 12])
     }
 
     @Test func `Comments appear before the whole discussion has arrived`() async throws {

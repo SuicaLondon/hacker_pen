@@ -19,11 +19,10 @@ struct GeminiAPI: ProviderAPI {
             let nextPageToken: String?
         }
         let response = try JSONDecoder().decode(Response.self, from: data)
-        let prefix = "models/"
         return ModelPage(
             ids: response.models
                 .filter { $0.supportedGenerationMethods?.contains("generateContent") == true }
-                .map { $0.name.hasPrefix(prefix) ? String($0.name.dropFirst(prefix.count)) : $0.name },
+                .map { String($0.name.trimmingPrefix("models/")) },
             nextCursor: response.nextPageToken
         )
     }
@@ -91,6 +90,19 @@ struct GeminiAPI: ProviderAPI {
         // The remaining reasons are filters, such as SAFETY and RECITATION.
         default: throw AIFailure.declined
         }
+    }
+
+    /// Gemini answers 400 for a bad key, like for any other mistake in a request.
+    func rejectsKey(status: Int, data: Data) -> Bool {
+        struct Response: Decodable {
+            struct Failure: Decodable {
+                struct Detail: Decodable { let reason: String? }
+                let details: [Detail]
+            }
+            let error: Failure
+        }
+        let details = (try? JSONDecoder().decode(Response.self, from: data))?.error.details ?? []
+        return status == 401 || details.contains { $0.reason == "API_KEY_INVALID" }
     }
 
     private func headers(_ key: String) -> [String: String] {

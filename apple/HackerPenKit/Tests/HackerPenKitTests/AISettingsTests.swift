@@ -6,11 +6,7 @@ import Testing
 struct AISettingsTests {
     private let server = FakeServer()
     private let secrets = TemporarySecretStore()
-    private let defaults: UserDefaults
-
-    init() {
-        defaults = .temporary()
-    }
+    private let defaults = UserDefaults.temporary()
 
     private func makeSettings() -> AISettings {
         AISettings(defaults: defaults, secrets: secrets, transport: server)
@@ -67,12 +63,27 @@ struct AISettingsTests {
         try await settings.saveKey("anthropic-key", for: .anthropic)
         try await settings.saveKey("openai-key", for: .openAI)
         #expect(settings.activeModel?.provider == .openAI)
+        #expect(settings.usableModel == settings.activeModel)
         #expect(settings.providersWithKey == [.openAI, .anthropic])
 
         try await settings.removeKey(for: .openAI)
         #expect(settings.activeModel?.provider == .openAI)
+        #expect(settings.usableModel == nil)
         #expect(settings.providersWithKey == [.anthropic])
         #expect(await secrets.secret(for: "openai") == nil)
+    }
+
+    @Test func `Choosing the same again withdraws nothing`() {
+        let settings = makeSettings()
+        settings.activate("gpt-6-luna", from: .openAI)
+        let revision = settings.revision
+        settings.activate("gpt-6-luna", from: .openAI)
+        settings.language = settings.language
+        settings.display = settings.display
+        #expect(settings.revision == revision)
+
+        settings.activate("gpt-5.6-luna", from: .openAI)
+        #expect(settings.revision > revision)
     }
 
     @Test func `Models are loaded with the provider's own key`() async throws {
@@ -101,9 +112,7 @@ struct AISettingsTests {
 extension UserDefaults {
     /// Settings that no other test sees.
     static func temporary() -> UserDefaults {
-        let name = "HackerPenKitTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
+        // A name that is a path keeps the file out of the user's own preferences.
+        UserDefaults(suiteName: FileManager.default.temporaryDirectory.path() + UUID().uuidString)!
     }
 }

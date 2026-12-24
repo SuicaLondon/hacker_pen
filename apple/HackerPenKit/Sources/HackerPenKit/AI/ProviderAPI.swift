@@ -9,6 +9,12 @@ protocol ProviderAPI: Sendable {
     func answerRequest(for prompt: AIPrompt, model: String, key: String) throws -> URLRequest
     /// Throws an `AIFailure` when the model stopped before it finished.
     func answer(from data: Data) throws -> String
+    /// Whether a failure is about the key.
+    func rejectsKey(status: Int, data: Data) -> Bool
+}
+
+extension ProviderAPI {
+    func rejectsKey(status: Int, data: Data) -> Bool { status == 401 }
 }
 
 struct ModelPage: Hashable, Sendable {

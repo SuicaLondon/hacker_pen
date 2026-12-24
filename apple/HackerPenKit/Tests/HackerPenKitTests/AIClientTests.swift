@@ -58,6 +58,8 @@ private let prompt = AIPrompt(instructions: "Be brief.", input: "Hello")
         (401, "{}", .keyRejected),
         (403, "{}", .keyRejected),
         (400, "{}", .keyRejected),
+        (401, #"{"error":{"message":"Incorrect API key provided."}}"#, .keyRejected),
+        (403, #"{"error":{"message":"Country not supported."}}"#, .provider(message: "Country not supported.")),
         (500, "{}", .modelListUnavailable),
         (200, "not json", .modelListUnavailable),
         (200, #"{"models":[]}"#, .modelListUnavailable),
@@ -162,6 +164,11 @@ private let prompt = AIPrompt(instructions: "Be brief.", input: "Hello")
         }
         await #expect(throws: AIFailure.connection(.status(502))) { try await ask(provider, answer: "Bad gateway", status: 502) }
         await #expect(throws: AIFailure.keyRejected) { try await ask(provider, answer: "{}", status: 401) }
+    }
+
+    @Test func `Gemini rejects a key like any other bad request`() async {
+        let answer = #"{"error":{"message":"API key not valid.","details":[{"reason":"API_KEY_INVALID"},{"locale":"en"}]}}"#
+        await #expect(throws: AIFailure.keyRejected) { try await ask(.gemini, answer: answer, status: 400) }
     }
 }
 

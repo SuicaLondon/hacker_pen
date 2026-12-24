@@ -1,5 +1,3 @@
-import Foundation
-
 enum WebPageText {
     /// The readable text of a web page on one line, cut to `limit` characters.
     static func extract(from html: String, limit: Int) -> String {

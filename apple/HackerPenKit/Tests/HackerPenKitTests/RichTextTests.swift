@@ -65,6 +65,22 @@ struct RichTextTests {
         #expect(pairs.map(\.original.plainText) == ["One", "Two"])
         #expect(pairs.map(\.translation) == ["Eins", "Zwei"])
         #expect(text.paired(with: "Eins und zwei") == nil)
+        #expect(text.paired(with: "Eins\n\nZwei\n\nDrei") == nil)
+    }
+
+    @Test func `Blank lines in code do not end a pair`() throws {
+        let text = RichText(html: "One<p><pre><code>a\n\nb</code></pre>Two")
+        let pairs = try #require(text.paired(with: "Eins\n\na\n\nb\n\nZwei"))
+        #expect(pairs.map(\.original.plainText) == ["One", "a\n\nb", "Two"])
+        #expect(pairs.map(\.translation) == ["Eins", "a\n\nb", "Zwei"])
+    }
+
+    @Test func `Paragraphs can be joined, but code stays on its own`() {
+        let text = RichText(html: "One<p><i>Two</i><p><pre><code>let a = 1\n</code></pre>Three<p>Four")
+        let passages = text.passages(separatedBy: "\n\n")
+        #expect(passages.map(\.plainText) == ["One\n\nTwo", "let a = 1", "Three\n\nFour"])
+        #expect(passages.map(\.id) == [0, 2, 3])
+        #expect(text.passages(separatedBy: "").map(\.plainText) == ["OneTwo", "let a = 1", "ThreeFour"])
     }
 }
 
@@ -81,6 +97,11 @@ struct WebPageTextTests {
     @Test func `Optional end tags may be missing`() {
         let html = "<html><head><title>Hidden</title><body><p>One<p>Two"
         #expect(WebPageText.extract(from: html, limit: 1_000) == "One Two")
+    }
+
+    @Test func `Only an svg element can close itself`() {
+        #expect(WebPageText.extract(from: "<p>One</p><svg class='a'/><p>Two</p>", limit: 1_000) == "One Two")
+        #expect(WebPageText.extract(from: "<p>One</p><template/><p>Two</p>", limit: 1_000) == "One")
     }
 
     @Test func `Long pages are cut at the limit`() {

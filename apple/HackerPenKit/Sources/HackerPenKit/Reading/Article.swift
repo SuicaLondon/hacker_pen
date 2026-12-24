@@ -1,9 +1,9 @@
 public import Observation
 
-/// A story that the reader has opened, with its discussion and summary.
+/// A story that the reader has opened, with its web page, discussion and summary.
 @MainActor
 @Observable
-public final class Article: Identifiable {
+public final class Article {
     public enum CommentsPhase: Hashable, Sendable {
         case loading
         case loaded
@@ -18,13 +18,30 @@ public final class Article: Identifiable {
     /// In reading order. New comments are only added at the end while they load.
     public private(set) var comments: [CommentModel] = []
     public private(set) var commentsPhase = CommentsPhase.loading
+    /// Whether a complete discussion is loading again.
+    public private(set) var isRefreshing = false
+    /// Set when the last refresh failed. The earlier comments stay. The reader can dismiss it.
+    public var refreshFailure: RequestFailure?
+    /// The comment at the top of the list. It stays there when the panel closes or the layout changes.
+    public var topCommentID: Comment.ID?
+    /// The part at the top of a post that is shown as text.
+    public var topParagraphID: RichText.Block.ID?
+    /// `nil` for a post that does not link to a web page. Loads when it is first used.
+    public var page: ArticlePage? {
+        if usedPage == nil { usedPage = story.url.map { ArticlePage(url: $0) } }
+        return usedPage
+    }
+    @ObservationIgnored private var usedPage: ArticlePage?
     /// `nil` for a post that does not link to a web page.
     public let summary: AIAnswer?
+    /// The part of the summary at the top of the panel.
+    public var topSummaryBlockID: Int?
 
-    @ObservationIgnored private let client: HackerNewsClient
-    @ObservationIgnored private let assistant: AIAssistant
-    @ObservationIgnored private let settings: AISettings
+    private let client: HackerNewsClient
+    private let assistant: AIAssistant
+    private let settings: AISettings
     @ObservationIgnored private var commentsTask: Task<Void, Never>?
+    @ObservationIgnored private var isPaused = false
 
     init(story: Story, client: HackerNewsClient, assistant: AIAssistant, settings: AISettings) {
         id = story.id
@@ -42,15 +59,43 @@ public final class Article: Identifiable {
         commentsTask?.cancel()
     }
 
-    /// Loads the discussion again. Comments that are already on screen stay until the new ones are complete.
-    public func reloadComments() async {
+    /// Stops what would go on after the reader closed the article: videos, and translations that cost money.
+    func pause() {
+        isPaused = true
+        usedPage?.pause()
+    }
+
+    /// Shows a closed article again. Everything is as it was, until there are newer comments.
+    func resume() {
+        isPaused = false
+        // Starts again from the story, and not from the link that led nowhere.
+        if usedPage?.failure != nil { usedPage = nil }
+        if commentsPhase != .loading { loadComments(refresh: false) }
+    }
+
+    public func generateSummary() async {
+        topSummaryBlockID = nil
+        await summary?.generate()
+    }
+
+    /// Starts again with new data. Comments that are already on screen stay until the new ones are complete.
+    public func refreshComments() async {
         loadComments(refresh: true)
         await commentsTask?.value
     }
 
+    /// Continues after a failure, without asking again for the comments that arrived before it.
+    public func retryComments() async {
+        loadComments(refresh: false)
+        await commentsTask?.value
+    }
+
     /// Translates everything below `comment`, but not the comment itself.
-    public func translateReplies(to comment: CommentModel) async {
-        guard !comment.isTranslatingReplies else { return }
+    ///
+    /// - Returns: Why a reply has no translation, if one failed.
+    @discardableResult
+    public func translateReplies(to comment: CommentModel) async -> AIFailure? {
+        guard !comment.isTranslatingReplies else { return nil }
         let revision = settings.revision
         comment.repliesRevision = revision
         defer {
@@ -70,11 +115,17 @@ public final class Article: Identifiable {
             waiting = waiting.dropFirst(Self.maximumConcurrentTranslations)
 
             while await group.next() != nil {
-                // Other settings withdraw the translations, so more of them would be wasted.
-                guard settings.revision == revision, let reply = waiting.popFirst() else { continue }
+                // Nobody would see more of them after a change of the settings, or without the article or the comment.
+                guard settings.revision == revision, !isPaused, comments.contains(where: { $0 === comment }),
+                    let reply = waiting.popFirst()
+                else { continue }
                 group.addTask { await reply.translate() }
             }
         }
+        // Otherwise it ended early, and the failure can be from an earlier try.
+        guard waiting.isEmpty else { return nil }
+        for case .failed(let failure) in replies(below: comment).map(\.translation.state) { return failure }
+        return nil
     }
 
     private func replies(below comment: CommentModel) -> ArraySlice<CommentModel> {
@@ -84,7 +135,9 @@ public final class Article: Identifiable {
 
     private func loadComments(refresh: Bool) {
         commentsTask?.cancel()
-        commentsPhase = .loading
+        refreshFailure = nil
+        isRefreshing = commentsPhase == .loaded
+        if !isRefreshing { commentsPhase = .loading }
         // The task must not keep a closed article alive, because closing it is what cancels the task.
         commentsTask = Task { [weak self, client, story] in
             do {
@@ -103,7 +156,7 @@ public final class Article: Identifiable {
                 self?.finish(replacingWith: replacesComments ? pending : nil)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.commentsPhase = .failed(RequestFailure(error))
+                self?.fail(with: RequestFailure(error))
             }
         }
     }
@@ -116,21 +169,49 @@ public final class Article: Identifiable {
 
     private func finish(replacingWith replacement: [ThreadedComment]?) {
         if let replacement {
+            let earlier = Dictionary(uniqueKeysWithValues: comments.map { ($0.id, $0) })
             comments = []
-            append(replacement)
+            append(replacement, keeping: earlier)
         }
+        isRefreshing = false
         commentsPhase = .loaded
     }
 
-    private func append(_ batch: [ThreadedComment]) {
+    private func fail(with failure: RequestFailure) {
+        if isRefreshing {
+            isRefreshing = false
+            refreshFailure = failure
+        } else {
+            commentsPhase = .failed(failure)
+        }
+    }
+
+    /// - Parameter earlier: Comments that were on screen before. Those that did not change keep their translation.
+    private func append(_ batch: [ThreadedComment], keeping earlier: [Int: CommentModel] = [:]) {
         var parents = Dictionary(uniqueKeysWithValues: comments.map { ($0.id, $0) })
         var added: [CommentModel] = []
         for entry in batch {
-            let model = CommentModel(entry, assistant: assistant, settings: settings)
+            let model = if let same = earlier[entry.comment.id], same.shows(entry) {
+                same
+            } else {
+                CommentModel(entry, assistant: assistant, settings: settings)
+            }
+            model.replyCount = 0
             parents[model.id] = model
             if let parentID = entry.parentID { parents[parentID]?.replyCount += 1 }
             added.append(model)
         }
         comments += added
+    }
+}
+
+extension Article: Hashable {
+    /// Two articles are never equal, even when they show the same story.
+    public nonisolated static func == (lhs: Article, rhs: Article) -> Bool {
+        lhs === rhs
+    }
+
+    public nonisolated func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(self))
     }
 }

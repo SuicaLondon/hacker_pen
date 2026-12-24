@@ -17,7 +17,6 @@ public enum AIFailure: Error, Hashable, Sendable {
     case declined
     case answerCutOff
     case noAnswer
-    case unknown
 
     init(_ error: any Error) {
         self = error as? AIFailure ?? .connection(RequestFailure(error))

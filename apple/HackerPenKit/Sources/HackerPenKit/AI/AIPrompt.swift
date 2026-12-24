@@ -15,7 +15,7 @@ extension AIPrompt {
                 """,
             input: """
                 Summarize the following web page in \(language.rawValue). \
-                Return 3-6 bullet points and one short takeaway.
+                Return a Markdown list of 3-6 bullet points and, after a blank line, one short takeaway.
 
                 URL: \(url.absoluteString)
 

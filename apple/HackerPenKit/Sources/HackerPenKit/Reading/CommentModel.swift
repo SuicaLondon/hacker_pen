@@ -13,11 +13,11 @@ public final class CommentModel: Identifiable {
 
     public let translation: AIAnswer
     /// Whether the reader wants to see the translation once there is one.
-    public private(set) var prefersTranslation = false
+    private(set) var prefersTranslation = false
 
     /// The settings revision for which the replies are being translated.
     var repliesRevision: Int?
-    @ObservationIgnored private let settings: AISettings
+    private let settings: AISettings
 
     init(_ entry: ThreadedComment, assistant: AIAssistant, settings: AISettings) {
         comment = entry.comment
@@ -26,6 +26,11 @@ public final class CommentModel: Identifiable {
 
         let text = entry.comment.text.plainText
         translation = AIAnswer(settings: settings) { try await assistant.translation(of: text, using: $0) }
+    }
+
+    /// Whether a newer version of the comment looks the same.
+    func shows(_ entry: ThreadedComment) -> Bool {
+        entry.comment.text == comment.text && entry.depth == depth
     }
 
     /// The translation to show now. `nil` while the original is shown.

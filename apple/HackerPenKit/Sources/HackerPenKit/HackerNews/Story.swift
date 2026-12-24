@@ -8,14 +8,13 @@ public struct Story: Identifiable, Hashable, Sendable {
     public let score: Int
     public let commentCount: Int
     /// The linked article. `nil` for text posts such as Ask HN.
-    public let url: URL?
+    let url: URL?
     public let text: RichText?
     let commentIDs: [Int]
 
     /// The website the story links to, without a leading `www.`.
     public var host: String? {
-        guard let host = url?.host() else { return nil }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        url?.host().map { String($0.trimmingPrefix("www.")) }
     }
 }
 

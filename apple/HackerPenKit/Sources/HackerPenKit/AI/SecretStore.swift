@@ -8,7 +8,7 @@ public protocol SecretStore: Sendable {
     func removeSecret(for account: String) async throws
 }
 
-/// Saves keys on this device only. They are not part of backups or iCloud Keychain.
+/// Keeps keys on this device. iCloud Keychain does not sync them, and a backup cannot bring them to another device.
 public struct KeychainStore: SecretStore {
     struct Failure: Error {
         let status: OSStatus
@@ -63,7 +63,7 @@ public struct KeychainStore: SecretStore {
     }
 }
 
-/// Forgets everything when the app quits. For tests and previews.
+/// Forgets everything when the app quits. For tests and fixtures.
 public actor TemporarySecretStore: SecretStore {
     private var secrets: [String: String]
 

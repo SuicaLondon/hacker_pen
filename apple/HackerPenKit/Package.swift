@@ -2,10 +2,12 @@
 import PackageDescription
 
 let settings: [SwiftSetting] = [
-    // The package counterpart of the app's "Approachable Concurrency" build setting.
+    // The same as the app's build settings "Approachable Concurrency" and "Member Import Visibility".
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
     .enableUpcomingFeature("InferIsolatedConformances"),
     .enableUpcomingFeature("MemberImportVisibility"),
+    // Without this, every import is public, and `public import` says nothing.
+    .enableUpcomingFeature("InternalImportsByDefault"),
 ]
 
 let package = Package(

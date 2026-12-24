@@ -3,12 +3,11 @@ import Testing
 @testable import HackerPenKit
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct FeedStoreTests {
     private let server = FakeServer()
     private let store: FeedStore
 
-    init() async {
+    init() {
         store = FeedStore(feed: .new, client: HackerNewsClient(transport: server))
     }
 
@@ -131,5 +130,22 @@ struct FeedStoreTests {
         try await Task.sleep(for: .milliseconds(20))
         #expect(store.stories.map(\.id) == [5, 6])
         #expect(store.nextPage == .none)
+    }
+
+    @Test func `A refresh starts an interrupted page again`() async throws {
+        await serve(1...40)
+        await store.load()
+        await server.hold("item/21.json")
+        store.loadNextPage()
+        try await eventually { await server.count("item/21.json") == 1 }
+
+        await server.story(41)
+        await server.feed(.new, [41] + Array(1...40))
+        await store.refresh()
+        #expect(store.stories.map(\.id) == [41] + Array(1...19))
+        #expect(store.nextPage == .loading)
+        await server.release("item/21.json")
+        try await eventually { store.nextPage != .loading }
+        #expect(store.stories.map(\.id) == [41] + Array(1...39))
     }
 }

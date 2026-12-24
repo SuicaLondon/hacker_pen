@@ -15,8 +15,8 @@ public final class AIAnswer {
 
     private var latest = State.notRequested
     private var revision = 0
-    @ObservationIgnored private let settings: AISettings
-    @ObservationIgnored private let request: @Sendable (AISetup) async throws -> String
+    private let settings: AISettings
+    private let request: @Sendable (AISetup) async throws -> String
 
     init(settings: AISettings, request: @escaping @Sendable (AISetup) async throws -> String) {
         self.settings = settings
@@ -28,7 +28,7 @@ public final class AIAnswer {
     }
 
     /// Asks the model, unless it is already answering.
-    public func generate() async {
+    func generate() async {
         guard state != .loading else { return }
         let revision = settings.revision
         self.revision = revision

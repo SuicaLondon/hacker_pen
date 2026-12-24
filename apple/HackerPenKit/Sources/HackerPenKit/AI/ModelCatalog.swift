@@ -1,5 +1,3 @@
-import Foundation
-
 /// Fast, inexpensive models that suit reading, best first.
 enum ModelCatalog {
     /// The models to offer. Only models that the provider lists for the key are included.

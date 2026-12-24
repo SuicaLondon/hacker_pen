@@ -12,7 +12,7 @@ struct AISetup: Hashable, Sendable {
 /// Summarizes web pages and translates comments.
 ///
 /// Answers are remembered until the app quits, so the reader does not pay for the same request twice.
-public struct AIAssistant: Sendable {
+struct AIAssistant: Sendable {
     private struct Question: Hashable, Sendable {
         let provider: AIProvider
         let model: String
@@ -24,7 +24,7 @@ public struct AIAssistant: Sendable {
     private let transport: any HTTPTransport
     private let answers = RequestCache<Question, String>(lifetime: .seconds(30 * 24 * 60 * 60), capacity: 1_000)
 
-    public init(transport: any HTTPTransport) {
+    init(transport: any HTTPTransport) {
         self.transport = transport
     }
 
@@ -46,39 +46,60 @@ public struct AIAssistant: Sendable {
 
     @concurrent
     private func pageText(at url: URL) async throws -> String {
-        let (data, response) = try await transport.send(URLRequest(url: Self.secure(url)))
+        let (data, response) = try await page(at: url)
         guard 200..<300 ~= response.statusCode else { throw AIFailure.pageUnavailable }
-        guard Self.isText(response) else { throw AIFailure.pageHasNoText }
+        guard response.isText else { throw AIFailure.pageHasNoText }
 
-        let html = Self.decode(data, encodingName: response.textEncodingName)
-        let text = WebPageText.extract(from: html, limit: Self.maximumPageCharacters)
+        let content = Self.decode(data, encodingName: response.textEncodingName)
+        let text = response.isMarkup
+            ? WebPageText.extract(from: content, limit: Self.maximumPageCharacters)
+            : String(content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maximumPageCharacters))
         guard !text.isEmpty else { throw AIFailure.pageHasNoText }
         return text
     }
 
-    /// App Transport Security only allows encrypted requests outside web views.
-    private static func secure(_ url: URL) -> URL {
-        guard url.scheme?.lowercased() == "http", var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
-            return url
+    /// Most old links without encryption lead to sites that offer it by now. The others are asked again as the link says.
+    private func page(at url: URL) async throws -> (Data, HTTPURLResponse) {
+        if url.scheme?.lowercased() == "http", var components = URLComponents(url: url, resolvingAgainstBaseURL: true) {
+            components.scheme = "https"
+            if let secureURL = components.url,
+               let (data, response) = try? await transport.page(for: URLRequest(url: secureURL, timeoutInterval: 10)),
+               200..<300 ~= response.statusCode {
+                return (data, response)
+            }
+            try Task.checkCancellation()
         }
-        components.scheme = "https"
-        return components.url ?? url
-    }
-
-    /// Hacker News also links to PDFs, images and videos.
-    private static func isText(_ response: HTTPURLResponse) -> Bool {
-        guard let type = response.mimeType?.lowercased() else { return true }
-        return type.hasPrefix("text/") || type.contains("html") || type.contains("xml")
+        return try await transport.page(for: URLRequest(url: url))
     }
 
     private static func decode(_ data: Data, encodingName: String?) -> String {
-        if let encodingName {
-            let encoding = CFStringConvertIANACharSetNameToEncoding(encodingName as CFString)
-            if encoding != kCFStringEncodingInvalidId,
-               let text = String(data: data, encoding: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))) {
-                return text
+        if encodingName == nil, let text = String(data: data, encoding: .utf8) { return text }
+
+        if let name = encodingName ?? declaredEncodingName(in: data) {
+            let encoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
+            if encoding != kCFStringEncodingInvalidId {
+                let encoding = CFStringConvertEncodingToNSStringEncoding(encoding)
+                if let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) ?? String(data: data, encoding: .utf8) {
+                    return text
+                }
+                // An unusual or damaged character must not cost all the others.
+                var text: NSString?
+                NSString.stringEncoding(
+                    for: data,
+                    encodingOptions: [.suggestedEncodingsKey: [encoding], .useOnlySuggestedEncodingsKey: true],
+                    convertedString: &text,
+                    usedLossyConversion: nil
+                )
+                if let text { return text as String }
             }
         }
-        return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Old pages often name their encoding only at the start of the document.
+    private static func declaredEncodingName(in data: Data) -> String? {
+        String(decoding: data.prefix(1_024), as: UTF8.self)
+            .firstMatch(of: /charset\s*=\s*["']?([\w\-]+)/.ignoresCase())
+            .map { String($0.1) }
     }
 }

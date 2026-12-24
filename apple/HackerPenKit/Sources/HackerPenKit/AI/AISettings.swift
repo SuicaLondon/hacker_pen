@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 public import Observation
 
 /// The reader's choices for summaries and translations. Changes are saved at once.
@@ -17,15 +17,15 @@ public final class AISettings {
     }
 
     public private(set) var activeModel: ActiveModel? {
-        didSet { save(try? JSONEncoder().encode(activeModel), for: StorageKey.activeModel) }
+        didSet { if activeModel != oldValue { save(try? JSONEncoder().encode(activeModel), for: StorageKey.activeModel) } }
     }
 
     public var language: TargetLanguage {
-        didSet { save(language.rawValue, for: StorageKey.language) }
+        didSet { if language != oldValue { save(language.rawValue, for: StorageKey.language) } }
     }
 
     public var display: TranslationDisplay {
-        didSet { save(display.rawValue, for: StorageKey.display) }
+        didSet { if display != oldValue { save(display.rawValue, for: StorageKey.display) } }
     }
 
     /// The end of every saved key, to tell keys apart without showing them. `nil` until `loadKeys()` has finished.
@@ -34,11 +34,11 @@ public final class AISettings {
     /// Changes together with the settings. An answer made at another revision no longer counts.
     private(set) var revision = 0
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let secrets: any SecretStore
-    @ObservationIgnored private let client: AIClient
+    private let defaults: UserDefaults
+    private let secrets: any SecretStore
+    private let client: AIClient
 
-    public init(defaults: UserDefaults, secrets: any SecretStore, transport: any HTTPTransport) {
+    init(defaults: UserDefaults, secrets: any SecretStore, transport: any HTTPTransport) {
         self.defaults = defaults
         self.secrets = secrets
         client = AIClient(transport: transport)
@@ -47,6 +47,11 @@ public final class AISettings {
             .flatMap { try? JSONDecoder().decode(ActiveModel.self, from: $0) }
         language = defaults.string(forKey: StorageKey.language).flatMap(TargetLanguage.init) ?? .traditionalChinese
         display = defaults.string(forKey: StorageKey.display).flatMap(TranslationDisplay.init) ?? .replaceOriginal
+    }
+
+    /// The active model, as long as its provider has a key.
+    public var usableModel: ActiveModel? {
+        activeModel.flatMap { keyHints?[$0.provider] == nil ? nil : $0 }
     }
 
     /// The providers that can be used now, because they have a key.

@@ -1,5 +1,3 @@
-import Foundation
-
 /// Splits HTML into tags and decoded text. It is forgiving, like a browser: broken markup never fails.
 struct HTMLTokenizer: Sequence, IteratorProtocol {
     enum Token: Hashable {
@@ -20,7 +18,7 @@ struct HTMLTokenizer: Sequence, IteratorProtocol {
     mutating func next() -> Token? {
         while index < bytes.count {
             if let element = rawTextElement {
-                skipRawText(of: element)
+                index = position(of: "</\(element)", from: index) ?? bytes.count
                 rawTextElement = nil
                 continue
             }
@@ -62,6 +60,8 @@ struct HTMLTokenizer: Sequence, IteratorProtocol {
         let attributes = readAttributes()
         if isEndTag { return .endTag(name) }
         if name == "script" || name == "style" { rawTextElement = name }
+        // Nothing is inside `<svg/>`. In other elements, the slash means nothing.
+        if name == "svg", bytes[..<index].suffix(2).first == UInt8(ascii: "/") { return nil }
         return .startTag(name, attributes: attributes)
     }
 
@@ -123,13 +123,6 @@ struct HTMLTokenizer: Sequence, IteratorProtocol {
         index = Swift.min(index + 1, bytes.count)
     }
 
-    private mutating func skipRawText(of element: String) {
-        while index < bytes.count {
-            if bytes[index] == UInt8(ascii: "<"), hasPrefix("</\(element)", at: index) { return }
-            index += 1
-        }
-    }
-
     /// Compares ASCII without case. `text` must be lowercase.
     private func hasPrefix(_ text: String, at position: Int) -> Bool {
         let expected = text.utf8
@@ -138,8 +131,7 @@ struct HTMLTokenizer: Sequence, IteratorProtocol {
     }
 
     private func position(of text: String, from start: Int) -> Int? {
-        guard start < bytes.count else { return nil }
-        return (start..<bytes.count).first { hasPrefix(text, at: $0) }
+        (start..<bytes.count).first { hasPrefix(text, at: $0) }
     }
 }
 

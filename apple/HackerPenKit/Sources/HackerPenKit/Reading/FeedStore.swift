@@ -31,10 +31,12 @@ public final class FeedStore {
     public private(set) var stories: [Story] = []
     public private(set) var nextPage = NextPage.none
     public private(set) var isRefreshing = false
-    /// Set when the last refresh failed. The earlier stories stay.
-    public private(set) var refreshFailure: RequestFailure?
+    /// Set when the last refresh failed. The earlier stories stay. The reader can dismiss it.
+    public var refreshFailure: RequestFailure?
+    /// The first story on screen, so that a list can return to it after the layout changed.
+    @ObservationIgnored public var topStoryID: Story.ID?
 
-    @ObservationIgnored private let client: HackerNewsClient
+    private let client: HackerNewsClient
     @ObservationIgnored private var remainingIDs: ArraySlice<Int> = []
     @ObservationIgnored private var nextPageTask: Task<Void, Never>?
 
@@ -65,8 +67,11 @@ public final class FeedStore {
         defer { isRefreshing = false }
         do {
             let page = try await firstPage(refresh: true)
+            let isAtEnd = nextPage == .loading
             nextPageTask?.cancel()
             show(page)
+            // The reader still waits at the end of the list, but now for the stories after these.
+            if isAtEnd { loadNextPage() }
         } catch {
             refreshFailure = RequestFailure(error)
         }

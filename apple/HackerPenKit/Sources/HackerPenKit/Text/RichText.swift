@@ -12,7 +12,7 @@ public struct RichText: Hashable, Sendable {
         public let id: Int
         public let content: Content
 
-        public var plainText: String {
+        var plainText: String {
             switch content {
             case .paragraph(let text): String(text.characters)
             case .code(let code): code
@@ -22,14 +22,14 @@ public struct RichText: Hashable, Sendable {
 
     public let blocks: [Block]
 
-    public var isEmpty: Bool { blocks.isEmpty }
+    var isEmpty: Bool { blocks.isEmpty }
 
     /// The paragraphs separated by blank lines.
     public var plainText: String {
         blocks.map(\.plainText).joined(separator: "\n\n")
     }
 
-    public init(html: String) {
+    init(html: String) {
         var builder = Builder()
         for token in HTMLTokenizer(html) {
             builder.add(token)
@@ -37,14 +37,38 @@ public struct RichText: Hashable, Sendable {
         blocks = builder.finish()
     }
 
-    /// Matches every block with its paragraph in `translation`. `nil` when the numbers differ, because then the order is a guess.
+    /// The blocks with neighboring paragraphs joined, because readers can only select and copy inside of one text.
+    public func passages(separatedBy separator: AttributedString) -> [Block] {
+        blocks.reduce(into: []) { passages, block in
+            if case .paragraph(let text) = block.content, let last = passages.last, case .paragraph(let start) = last.content {
+                passages[passages.count - 1] = Block(id: last.id, content: .paragraph(start + separator + text))
+            } else {
+                passages.append(block)
+            }
+        }
+    }
+
+    /// Matches every block with its part of `translation`. `nil` when the number of paragraphs differs, because then the order is a guess.
     public func paired(with translation: String) -> [(original: Block, translation: String)]? {
-        let paragraphs = translation
-            .split(separator: /\n\s*\n/)
+        var paragraphs = translation.paragraphs[...]
+        var pairs: [(original: Block, translation: String)] = []
+        for block in blocks {
+            // Blank lines in code look like the end of a paragraph too.
+            let count = block.plainText.paragraphs.count
+            guard paragraphs.count >= count else { return nil }
+            pairs.append((block, paragraphs.prefix(count).joined(separator: "\n\n")))
+            paragraphs = paragraphs.dropFirst(count)
+        }
+        return paragraphs.isEmpty ? pairs : nil
+    }
+}
+
+private extension String {
+    /// The parts between blank lines.
+    var paragraphs: [String] {
+        split(separator: /\n\s*\n/)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        guard paragraphs.count == blocks.count else { return nil }
-        return zip(blocks, paragraphs).map { (original: $0, translation: $1) }
     }
 }
 
@@ -120,17 +144,14 @@ private struct Builder {
     }
 
     private static func link(from href: String?) -> URL? {
-        guard
-            let href, let url = URL(string: href),
-            let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme)
-        else { return nil }
-        return url
+        href.flatMap(URL.init(string:)).flatMap { $0.isWebOrMail ? $0 : nil }
     }
 
     /// Hacker News marks code by indenting it, which only wastes space on screen.
     private static func withoutCommonIndentation(_ code: String) -> String {
         var lines = code.split(separator: "\n", omittingEmptySubsequences: false)
-        lines.trim { $0.allSatisfy(\.isWhitespace) }
+        while lines.last?.allSatisfy(\.isWhitespace) == true { lines.removeLast() }
+        lines.trimPrefix { $0.allSatisfy(\.isWhitespace) }
         let indentation = lines
             .filter { !$0.allSatisfy(\.isWhitespace) }
             .map { $0.prefix { $0 == " " }.count }
@@ -149,9 +170,9 @@ private extension AttributedString {
     }
 }
 
-private extension Array {
-    mutating func trim(while isRemovable: (Element) -> Bool) {
-        while let last, isRemovable(last) { removeLast() }
-        removeFirst(prefix(while: isRemovable).count)
+extension URL {
+    /// The addresses that links in text from other people may have.
+    var isWebOrMail: Bool {
+        ["http", "https", "mailto"].contains(scheme?.lowercased())
     }
 }
