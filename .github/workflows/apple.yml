@@ -23,10 +23,11 @@ defaults:
     working-directory: apple
 
 jobs:
-  package-and-mac:
-    name: Package tests and Mac build
+  # One job for everything, because GitHub does not always have a Mac for each of several.
+  test:
+    name: Tests and Mac build
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 60
 
     steps:
       - name: Check out repository
@@ -36,6 +37,7 @@ jobs:
         run: swift test --package-path HackerPenKit
 
       - name: Build the Mac app
+        if: ${{ !cancelled() }}
         run: >-
           xcodebuild build
           -project HackerPen.xcodeproj
@@ -43,28 +45,20 @@ jobs:
           -destination 'generic/platform=macOS'
           CODE_SIGNING_ALLOWED=NO
 
-  ui-tests:
-    name: UI tests (${{ matrix.device }})
-    runs-on: xcode-27
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        device:
-          - iPhone 18 Pro
-          - iPad Pro 11-inch (M5)
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
       # Simulators sometimes stall for half a minute, so a failed test gets two more tries.
+      # The time limit is shorter than that of the job, so that the results are kept when a simulator hangs.
       - name: Run the UI tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        env:
+          NSUnbufferedIO: "YES" # Writes the log line by line.
         run: >-
           xcodebuild test
           -project HackerPen.xcodeproj
           -scheme HackerPen
-          -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.2'
+          -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2'
+          -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5),OS=27.2'
+          -maximum-concurrent-test-simulator-destinations 1
           -only-testing:HackerPenUITests
           -retry-tests-on-failure
           -test-iterations 3
@@ -74,5 +68,5 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: UI tests (${{ matrix.device }})
+          name: ui-tests
           path: apple/ui-tests.xcresult
