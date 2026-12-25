@@ -1,6 +1,22 @@
-import XCUIAutomation
+import XCTest
+
+/// In seconds. The computers of the CI are slow.
+private let patience: TimeInterval = 20
+
+extension XCUIElement {
+    func appears() -> Bool { waitForExistence(timeout: patience) }
+
+    func disappears() -> Bool { waitForNonExistence(timeout: patience) }
+
+    /// The tap of the system gives up after two seconds, and it hits what is behind a sheet that is still on its way.
+    func tapWhenReady() {
+        _ = wait(for: \.isHittable, toEqual: true, timeout: patience)
+        tap()
+    }
+}
 
 /// The app with made-up stories, so that the tests need no network.
+@MainActor
 final class ReaderApp {
     private let app = XCUIApplication()
 
@@ -8,11 +24,6 @@ final class ReaderApp {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["-fixtures"]
         app.launch()
-    }
-
-    /// An app that a test leaves open quits a moment later, and takes the next launch with it.
-    isolated deinit {
-        app.terminate()
     }
 
     func relaunch() {
@@ -47,12 +58,6 @@ final class ReaderApp {
 
     var keyField: XCUIElement { app.secureTextFields["API key"].firstMatch }
 
-    /// Waits until the sheet around the element has arrived. An earlier tap would hit what is behind, and close the sheet.
-    func tapInSheet(_ element: XCUIElement) {
-        _ = element.wait(for: \.isHittable, toEqual: true, timeout: 5)
-        element.tap()
-    }
-
     func press(_ key: String, _ modifiers: XCUIElement.KeyModifierFlags = []) {
         app.typeKey(key, modifierFlags: modifiers)
     }
@@ -62,7 +67,7 @@ final class ReaderApp {
         let window = app.windows.firstMatch
         let height = window.frame.height
         XCUIDevice.shared.orientation = orientation
-        return window.wait(for: \.frame.width, toEqual: height, timeout: 5)
+        return window.wait(for: \.frame.width, toEqual: height, timeout: patience)
     }
 
     func scrollStories() {

@@ -1,58 +1,56 @@
-import Testing
-import XCUIAutomation
+import XCTest
 
 /// The layout with several columns.
-@Suite(.enabled { await ReaderApp.isWide })
-struct WideLayoutTests {
-    let reader = ReaderApp()
+final class WideLayoutTests: ReaderTestCase {
+    override class var fitsDevice: Bool { ReaderApp.isWide }
 
-    @Test func `Stories are beside the article after a launch that follows hidden stories`() throws {
-        reader.story("What are you reading?").tap()
-        reader.button("Hide News").tap()
-        try expectColumnsAfterRelaunch()
+    func testStoriesAreBesideTheArticleAfterALaunchThatFollowsHiddenStories() {
+        reader.story("What are you reading?").tapWhenReady()
+        reader.button("Hide News").tapWhenReady()
+        assertColumnsAfterRelaunch()
     }
 
-    @Test func `Stories are beside the article after a launch that follows an open panel`() throws {
-        reader.story("What are you reading?").tap()
-        reader.button("Comments (0)").tap()
-        try expectColumnsAfterRelaunch()
+    func testStoriesAreBesideTheArticleAfterALaunchThatFollowsAnOpenPanel() {
+        reader.story("What are you reading?").tapWhenReady()
+        reader.button("Comments (0)").tapWhenReady()
+        assertColumnsAfterRelaunch()
     }
 
     /// The system restores the columns of the last launch, but the app starts with the stories.
-    private func expectColumnsAfterRelaunch() throws {
-        try #require(reader.button("Show News").waitForExistence(timeout: 5))
+    private func assertColumnsAfterRelaunch() {
+        XCTAssertTrue(reader.button("Show News").appears())
         reader.relaunch()
-        reader.story("What are you reading?").tap()
+        reader.story("What are you reading?").tapWhenReady()
 
         let hideNews = reader.button("Hide News")
-        try #require(hideNews.waitForExistence(timeout: 5))
-        #expect(hideNews.frame.minX >= reader.stories.frame.maxX)
-        #expect(hideNews.isHittable)
+        XCTAssertTrue(hideNews.appears())
+        XCTAssertGreaterThanOrEqual(hideNews.frame.minX, reader.stories.frame.maxX)
+        XCTAssertTrue(hideNews.isHittable)
     }
 
-    @Test func `The panel stays beside the article when the screen turns`() {
-        reader.story("What are you reading?").tap()
-        reader.button("Comments (0)").tap()
-        #expect(reader.text("No comments yet").waitForExistence(timeout: 5))
+    func testPanelStaysBesideTheArticleWhenTheScreenTurns() {
+        reader.story("What are you reading?").tapWhenReady()
+        reader.button("Comments (0)").tapWhenReady()
+        XCTAssertTrue(reader.text("No comments yet").appears())
 
         for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
-            #expect(reader.turns(to: orientation))
-            #expect(reader.text("No comments yet").isHittable)
-            #expect(reader.text("Something about compilers.").isHittable)
+            XCTAssertTrue(reader.turns(to: orientation))
+            XCTAssertTrue(reader.text("No comments yet").isHittable)
+            XCTAssertTrue(reader.text("Something about compilers.").isHittable)
         }
     }
 
-    @Test func `Stories keep their place while they are hidden`() throws {
-        reader.story("What are you reading?").tap()
+    func testStoriesKeepTheirPlaceWhileTheyAreHidden() {
+        reader.story("What are you reading?").tapWhenReady()
         reader.stories.swipeUp()
         let row = reader.story("Story number 12")
         let place = row.frame.minY
 
-        reader.button("Hide News").tap()
-        try #require(reader.button("Show News").waitForExistence(timeout: 5))
-        reader.button("Show News").tap()
-        try #require(reader.button("Hide News").waitForExistence(timeout: 5))
+        reader.button("Hide News").tapWhenReady()
+        XCTAssertTrue(reader.button("Show News").appears())
+        reader.button("Show News").tapWhenReady()
+        XCTAssertTrue(reader.button("Hide News").appears())
 
-        #expect(abs(row.frame.minY - place) < 1)
+        XCTAssertEqual(row.frame.minY, place, accuracy: 1)
     }
 }

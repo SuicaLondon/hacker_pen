@@ -19,7 +19,7 @@ Stack: SwiftUI, Swift 6, Observation, WebKit's `WebView` and `WebPage`, the Keyc
 - Take colors from `Assets.xcassets/Palette` and distances from `Spacing`. The app is dark only, but every color needs a light value too.
 - Use text styles, so that text follows the size the reader has chosen. Things to press are at least 44 points on iOS.
 - Texts for the reader go through `Localizable.xcstrings`. Counts need a singular form.
-- Tests never use a real API key and never ask Hacker News or an AI provider. The package tests use `FakeServer` and `LocalServer`. The UI tests start the app with `-fixtures`, but articles still load from the web.
+- Tests never use a real API key and never ask Hacker News or an AI provider. The package tests use `FakeServer` and `LocalServer`. The UI tests start the app with `-fixtures`, but articles still load from the web. They use XCTest, because Swift Testing works in UI tests only since Xcode 27.3 and the CI has 27.2.
 
 Run these before handing off changes:
 
@@ -30,7 +30,7 @@ xcodebuild build -project HackerPen.xcodeproj -scheme HackerPen -destination 'ge
 xcodebuild test -project HackerPen.xcodeproj -scheme HackerPen -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:HackerPenUITests
 ```
 
-When you change a layout, run the UI tests on an iPad simulator too. CI does the same in `.github/workflows/apple.yml`.
+When you change a layout or a keyboard shortcut, run the UI tests on an iPad simulator too. CI does the same in `.github/workflows/apple.yml`.
 
 The rest of this guide is about the Flutter app, except for Git Hygiene.
 

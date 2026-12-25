@@ -71,10 +71,10 @@ xcodebuild test -project HackerPen.xcodeproj -scheme HackerPen \
 ```
 
 In Xcode, Command + U on a simulator runs both. Run the UI tests on an iPad
-simulator as well, because some of them need a wide screen. They start the app
-with `-fixtures`, which replaces the Keychain and the answers of Hacker News and
-OpenAI with made-up data. Articles still load from the web. The same argument is
-handy when you try something without an API key.
+simulator as well, because the tests of the wide layout and the keyboard run only
+there. They start the app with `-fixtures`, which replaces the Keychain and the
+answers of Hacker News and OpenAI with made-up data. Articles still load from the
+web. The same argument is handy when you try something without an API key.
 
 CI runs the package tests, a Mac build, and the UI tests on an iPhone and an iPad.
 
