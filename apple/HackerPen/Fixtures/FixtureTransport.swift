@@ -118,7 +118,12 @@ final class FixtureTransport: HTTPTransport {
         return json(["choices": [["message": ["content": answer], "finish_reason": "stop"]]])
     }
 
-    private static let page = "<html><body><p>A compiler reads code and writes other code.</p></body></html>"
+    private static let page = """
+        <html>
+        <head><meta name="description" content="About a program that writes programs."></head>
+        <body><p>A compiler reads code and writes other code.</p></body>
+        </html>
+        """
 
     private static func json(_ value: Any) -> String {
         String(decoding: try! JSONSerialization.data(withJSONObject: value), as: UTF8.self)
@@ -133,7 +138,8 @@ extension Services {
         return Services(
             transport: FixtureTransport(),
             secrets: TemporarySecretStore(),
-            defaults: defaults
+            defaults: defaults,
+            storyFolder: nil
         )
     }
 }

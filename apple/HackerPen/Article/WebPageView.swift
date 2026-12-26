@@ -5,12 +5,18 @@ import WebKit
 /// The web page of an article, with its progress and what went wrong with it.
 struct WebPageView: View {
     let page: ArticlePage
+    let story: Story
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         PageContent(page: page)
             // The page before this one is still there, behind the failure.
             .accessibilityHidden(page.failure != nil)
+            .overlay {
+                if !page.hasContent { PageCover(story: story) }
+            }
+            .animation(reducesMotion ? nil : .default, value: page.hasContent)
             .overlay(alignment: .top) { PageProgress(webPage: page.webPage) }
             .overlay {
                 if let failure = page.failure {
@@ -24,6 +30,31 @@ struct WebPageView: View {
                 }
             }
             .onAppear { page.openElsewhere = { openURL($0) } }
+    }
+}
+
+/// What is already known about the story, until its page has something to show.
+private struct PageCover: View {
+    let story: Story
+    @Environment(Previews.self) private var previews
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            StoryTitle(story: story, font: .articleTitle, lines: 5)
+            StoryFacts(story: story)
+            if let teaser = previews.preview(of: story).teaser {
+                Text(teaser)
+                    .font(.reading)
+                    .lineSpacing(3)
+                    .foregroundStyle(.inkMuted)
+            }
+        }
+        .readableWidth()
+        .padding(.vertical, Spacing.xLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(.paper)
+        // The title of the screen says the same.
+        .accessibilityHidden(true)
     }
 }
 

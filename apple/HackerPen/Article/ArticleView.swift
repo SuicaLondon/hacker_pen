@@ -8,32 +8,41 @@ struct ArticleView: View {
     var body: some View {
         content
             .modifier(ArticleTitle(story: article.story))
+            // Web pages have any color, and the title has to stay readable in front of them.
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            // Web pages have any color, and the title has to stay readable in front of them.
             .toolbarBackground(.paper, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+            #else
+            .toolbarBackground(.paper, for: .windowToolbar)
+            .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
             #endif
     }
 
     @ViewBuilder private var content: some View {
         if let page = article.page {
-            WebPageView(page: page)
+            WebPageView(page: page, story: article.story)
         } else {
             TextPostView(article: article)
         }
     }
 }
 
-/// The title of the story, where it comes from, its points, its author and its age.
+/// The title of the story, and its facts below.
 struct ArticleTitle: ViewModifier {
     let story: Story
 
     func body(content: Content) -> some View {
-        let source = story.host ?? "Hacker News"
-        let time = RelativeTime(from: story.date).label
         content
             .navigationTitle(story.displayTitle)
-            .navigationSubtitle("\(source) · \(story.score) pts · \(story.displayAuthor) · \(time)")
+            .navigationSubtitle(story.facts)
+    }
+}
+
+extension Story {
+    /// Where the story comes from, its points, its author and its age.
+    var facts: Text {
+        let source = host ?? "Hacker News"
+        return Text("\(source) · \(score) pts · \(displayAuthor) · \(RelativeTime(from: date).label)")
     }
 }

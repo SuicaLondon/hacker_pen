@@ -12,16 +12,18 @@ struct HackerPenApp: App {
         WindowGroup {
             ReaderWindow(services: services)
                 .environment(services.settings)
+                .environment(services.previews)
         }
         .commands { ReaderCommands() }
         #if os(macOS)
-        .defaultSize(width: 1200, height: 800)
+        .defaultSize(width: 1360, height: 860)
         #endif
 
         #if os(macOS)
         Settings {
             SettingsView()
                 .environment(services.settings)
+                .environment(services.previews)
         }
         #endif
     }
@@ -31,9 +33,10 @@ struct HackerPenApp: App {
         if FixtureTransport.isRequested { return .fixtures() }
         #endif
         return Services(
-            transport: URLSessionTransport(),
+            transport: URLSessionTransport(pictureFolder: .cachesDirectory.appending(path: "Pictures")),
             secrets: KeychainStore(service: "dev.suica.hackerPen.api-keys"),
-            defaults: .standard
+            defaults: .standard,
+            storyFolder: .cachesDirectory.appending(path: "Stories")
         )
     }
 }

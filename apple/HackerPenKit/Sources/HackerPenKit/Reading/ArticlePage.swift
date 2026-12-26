@@ -4,7 +4,7 @@ public import WebKit
 
 /// The web page that a story links to.
 ///
-/// It belongs to the article and not to a view, so the page and its scroll position survive a change of the layout.
+/// It belongs to the article and not to a view, so it is still there when the reader comes back to the article.
 @MainActor
 @Observable
 public final class ArticlePage {
@@ -57,31 +57,45 @@ public final class ArticlePage {
         observation?.cancel()
     }
 
-    // MARK: Moving between layouts
+    // MARK: Moving between views
 
     /// The view that shows the page now.
     ///
-    /// WebKit stops the app when two views show the same page. While the layout changes, the old and the new view exist
-    /// together for a moment, so the new one has to wait until the old one is gone.
+    /// WebKit stops the app when two views show the same page. While one view takes the place of another, both exist for a
+    /// moment, so the new one has to wait until the old one is gone.
     public private(set) var currentView: UUID?
     @ObservationIgnored private var waitingViews: [UUID] = []
 
     /// Gives the page to a view, now or as soon as it is free.
     public func show(in view: UUID) {
         guard view != currentView, !waitingViews.contains(view) else { return }
-        if currentView == nil {
-            currentView = view
-            if needsReload { restart() }
-        } else {
-            waitingViews.append(view)
-        }
+        waitingViews.append(view)
+        if currentView == nil { showInNextView() }
     }
 
     /// Tells that a view no longer exists.
     public func remove(from view: UUID) {
         waitingViews.removeAll { $0 == view }
         guard view == currentView else { return }
-        currentView = waitingViews.isEmpty ? nil : waitingViews.removeFirst()
+        currentView = nil
+        showInNextView()
+    }
+
+    private func showInNextView() {
+        guard !waitingViews.isEmpty else { return }
+        currentView = waitingViews.removeFirst()
+        if needsReload { restart() } else { returnToPlace() }
+    }
+
+    /// Whether the page is on its way to the place where the reader left it.
+    @ObservationIgnored public private(set) var isReturning = false
+
+    private func returnToPlace() {
+        isReturning = true
+        Task {
+            _ = try? await webPage.callJavaScript(Self.returnsToPlace, contentWorld: .defaultClient)
+            isReturning = false
+        }
     }
 
     // MARK: Loading
@@ -106,7 +120,9 @@ public final class ArticlePage {
 
     /// Stops audio and video. The rest of the page stays as it is, in case the reader comes back to it.
     func pause() {
-        Task { [webPage] in
+        // At once, because the page gets another size as soon as its view is gone.
+        Task.immediate { [webPage] in
+            _ = try? await webPage.callJavaScript(Self.remembersPlace, contentWorld: .defaultClient)
             await webPage.pauseAllMediaPlayback()
             await webPage.closeAllMediaPresentations()
         }
@@ -198,6 +214,34 @@ public final class ArticlePage {
         let script = "return performance.getEntriesByName('first-contentful-paint').length > 0"
         return (try? await webPage.callJavaScript(script, contentWorld: .defaultClient)) as? Bool == true
     }
+
+    /// Without a view, WebKit gives the page the size of a desktop window.
+    private static let remembersPlace = """
+        window.place = { y: scrollY, width: innerWidth, height: document.documentElement.scrollHeight };
+        """
+
+    /// For half a second, because WebKit moves the page too while it gets its size back.
+    private static let returnsToPlace = """
+        const place = window.place;
+        if (!place) return;
+        window.place = undefined;
+        await new Promise(resolve => {
+            const end = performance.now() + 500;
+            const timer = setInterval(() => {
+                const root = document.documentElement;
+                const y = innerWidth === place.width ? place.y : place.y / place.height * root.scrollHeight;
+                if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: "instant" });
+                if (performance.now() > end) stop();
+            }, 16);
+            const stop = () => {
+                clearInterval(timer);
+                resolve();
+            };
+            for (const event of ["touchstart", "wheel", "mousedown", "keydown"]) {
+                addEventListener(event, stop, { once: true, passive: true });
+            }
+        });
+        """
 
     /// WebKit says nothing about a window that a script opens. One that the reader asked for replaces the page, and any
     /// other, such as an advertisement, stays closed.

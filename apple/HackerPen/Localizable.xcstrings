@@ -6,6 +6,16 @@
     },
     "%@ API key" : {},
     "%@ models" : {},
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ · %lld pts · %@ · %@" : {
       "localizations" : {
         "en" : {
@@ -38,54 +48,53 @@
         }
       }
     },
-    "%lld" : {
-      "shouldTranslate" : false
-    },
-    "%lld PTS · %lld COMMENTS · %@" : {
+    "%@, %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@points@ · %#@comments@ · %3$@"
-          },
-          "substitutions" : {
-            "comments" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg COMMENT"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg COMMENTS"
-                    }
-                  }
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%lld Comments" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Comment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Comments"
                 }
               }
-            },
-            "points" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg PT"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg PTS"
-                    }
-                  }
+            }
+          }
+        }
+      }
+    },
+    "%lld comments" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld comment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld comments"
                 }
               }
             }
@@ -137,51 +146,21 @@
         }
       }
     },
-    "%lld points, %lld comments, %@" : {
+    "%lld points" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@points@, %#@comments@, %3$@"
-          },
-          "substitutions" : {
-            "comments" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg comment"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg comments"
-                    }
-                  }
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld point"
                 }
-              }
-            },
-            "points" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg point"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg points"
-                    }
-                  }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld points"
                 }
               }
             }
@@ -211,15 +190,6 @@
         }
       }
     },
-    "%lldD" : {
-      "comment" : "Age of a story in days."
-    },
-    "%lldH" : {
-      "comment" : "Age of a story in hours."
-    },
-    "%lldM" : {
-      "comment" : "Age of a story in minutes."
-    },
     "%lldd ago" : {},
     "%lldh ago" : {},
     "%lldm ago" : {},
@@ -236,6 +206,7 @@
       "comment" : "Short name of the list “Ask HN”."
     },
     "Ask HN" : {},
+    "Author of the story" : {},
     "Back" : {},
     "Back to the page" : {},
     "Best" : {
@@ -245,20 +216,17 @@
     "Cancel" : {},
     "Changes are saved automatically." : {},
     "Choose a provider and model in Settings first." : {},
-    "Choose a story" : {},
-    "Close article" : {},
-    "Close discussion" : {},
+    "Close" : {},
     "Comments" : {},
-    "Comments %lld" : {},
     "Comments (%lld)" : {},
     "Copied" : {},
-    "Copy summary" : {},
+    "Copy" : {},
     "Copy text" : {},
     "Could not load models from this provider. Please try again." : {},
     "Could not refresh this profile." : {},
     "Could not refresh." : {},
     "Could not save changes. Please try again." : {},
-    "Discussion" : {},
+    "Could not translate." : {},
     "Dismiss" : {},
     "Display" : {},
     "Extend page to top" : {},
@@ -268,16 +236,16 @@
     "Failed to summarize." : {},
     "Feed" : {},
     "Fetching stories" : {},
-    "Finished translating the replies" : {},
     "Generate summary" : {},
+    "Hacker News" : {},
     "Hacker News user" : {},
-    "Hide Discussion" : {},
+    "Hacker Pen asks the linked websites for their pictures and descriptions. They can see the request." : {},
+    "Hide Comments" : {},
     "Hide News" : {},
+    "Hide Summary" : {},
     "Hide key" : {},
-    "Its article, comments and summary open here." : {},
     "Joined" : {},
     "Karma" : {},
-    "Keep page below status bar" : {},
     "Language" : {},
     "Level %lld" : {},
     "Loading comments" : {},
@@ -286,34 +254,37 @@
     "Loading page" : {},
     "Loading profile" : {},
     "Loading settings" : {},
-    "NOW" : {
-      "comment" : "Age of a story that is less than a minute old."
-    },
+    "More" : {},
     "New" : {
       "comment" : "Short name of the list of new stories."
     },
     "New Stories" : {},
     "New key" : {},
+    "Next Story" : {},
     "No bio." : {},
     "No comments yet" : {},
     "No keys added" : {},
     "No recommended lightweight models are available for this key." : {},
     "No stories available" : {},
     "No story text available." : {},
+    "Not now" : {},
     "Not selected" : {},
+    "Not translated" : {},
+    "OP" : {
+      "comment" : "Short for “original poster”, beside a comment by the author of the story."
+    },
     "One API key per provider. Keys are stored only on this device." : {},
-    "Only stories with a URL can be summarized." : {},
+    "Open settings" : {},
     "Opens the profile" : {},
     "Paragraph pairs" : {},
+    "Previous Story" : {},
     "Privacy" : {},
     "Privacy Policy" : {},
     "Profile" : {},
     "Providers & keys" : {},
-    "Rank %lld" : {},
     "Reading" : {},
-    "Refresh" : {},
     "Refresh News" : {},
-    "Reload comments" : {},
+    "Reload Comments" : {},
     "Remove API key" : {},
     "Remove the %@ API key?" : {},
     "Replace key" : {},
@@ -329,13 +300,19 @@
     "Show" : {
       "comment" : "Short name of the list “Show HN”."
     },
-    "Show Discussion" : {},
+    "Show Comments" : {},
     "Show HN" : {},
     "Show News" : {},
+    "Show Summary" : {},
+    "Show comments" : {},
     "Show each original paragraph followed by its translation." : {},
     "Show either the original comment or its translation." : {},
     "Show key" : {},
+    "Show link previews" : {},
     "Show original" : {},
+    "Show original replies" : {},
+    "Show profile" : {},
+    "Show translation" : {},
     "Show web content behind the status bar when the header hides." : {},
     "Showing the original" : {},
     "Showing the translation" : {},
@@ -361,9 +338,9 @@
       "comment" : "Short name of the list of top stories."
     },
     "Top Stories" : {},
-    "Translate comment" : {},
+    "Translate" : {},
     "Translate replies" : {},
-    "Translating" : {},
+    "Translating…" : {},
     "Translation" : {},
     "Try again" : {},
     "Unable to load this page." : {},
@@ -371,6 +348,8 @@
     "Untitled" : {
       "comment" : "Title of a story that has none."
     },
+    "Updated %@" : {},
+    "Updating…" : {},
     "User not found." : {},
     "Writing your summary…" : {},
     "You appear to be offline. Check your connection and try again." : {},

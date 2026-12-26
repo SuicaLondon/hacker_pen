@@ -10,7 +10,16 @@ public final class Article {
         case failed(RequestFailure)
     }
 
+    /// What a choice between the original and the translation is about.
+    public enum TranslationScope {
+        case discussion
+        case replies(CommentModel)
+        case comment(CommentModel)
+    }
+
     private static let maximumConcurrentTranslations = 6
+    /// After so many in a row, the next one would fail too.
+    private static let maximumTranslationFailures = 3
 
     public nonisolated let id: Int
     /// The newest version of the story. It starts as the one from the feed.
@@ -36,12 +45,20 @@ public final class Article {
     public let summary: AIAnswer?
     /// The part of the summary at the top of the panel.
     public var topSummaryBlockID: Int?
+    /// Whether the reader wants to see the whole discussion in their language.
+    public private(set) var prefersTranslation = false
+    /// Why the comments are not translated. The reader can dismiss it.
+    public var translationFailure: AIFailure?
 
     private let client: HackerNewsClient
     private let assistant: AIAssistant
     private let settings: AISettings
     @ObservationIgnored private var commentsTask: Task<Void, Never>?
     @ObservationIgnored private var isPaused = false
+    /// Comments that the reader has seen, and that wait for their translation.
+    @ObservationIgnored private var seenComments: [CommentModel] = []
+    @ObservationIgnored private var runningTranslations = 0
+    @ObservationIgnored private var failedTranslationsInARow = 0
 
     init(story: Story, client: HackerNewsClient, assistant: AIAssistant, settings: AISettings) {
         id = story.id
@@ -62,6 +79,7 @@ public final class Article {
     /// Stops what would go on after the reader closed the article: videos, and translations that cost money.
     func pause() {
         isPaused = true
+        seenComments = []
         usedPage?.pause()
     }
 
@@ -90,42 +108,66 @@ public final class Article {
         await commentsTask?.value
     }
 
-    /// Translates everything below `comment`, but not the comment itself.
-    ///
-    /// - Returns: Why a reply has no translation, if one failed.
-    @discardableResult
-    public func translateReplies(to comment: CommentModel) async -> AIFailure? {
-        guard !comment.isTranslatingReplies else { return nil }
-        let revision = settings.revision
-        comment.repliesRevision = revision
-        defer {
-            if comment.repliesRevision == revision { comment.repliesRevision = nil }
-        }
+    /// Shows the translation or the original. A translation of one comment is requested at once, and that of many comments when
+    /// the reader sees them.
+    public func setTranslated(_ isTranslated: Bool, for scope: TranslationScope) async {
+        translationFailure = isTranslated ? await settings.missingSetup() : nil
+        guard translationFailure == nil else { return }
+        failedTranslationsInARow = 0
 
-        var waiting = replies(below: comment).filter { reply in
-            switch reply.translation.state {
-            case .notRequested, .failed: true
-            case .loading, .ready: false
-            }
-        }[...]
-        await withTaskGroup { group in
-            for reply in waiting.prefix(Self.maximumConcurrentTranslations) {
-                group.addTask { await reply.translate() }
-            }
-            waiting = waiting.dropFirst(Self.maximumConcurrentTranslations)
+        switch scope {
+        case .discussion:
+            prefersTranslation = isTranslated
+            for comment in comments { comment.follow(isTranslated: isTranslated) }
+        case .replies(let comment):
+            comment.prefersTranslatedReplies = isTranslated
+            for reply in replies(below: comment) { reply.follow(isTranslated: isTranslated) }
+        case .comment(let comment):
+            comment.prefersTranslation = isTranslated
+            guard isTranslated, comment.visibleTranslation == nil else { return }
+            await comment.translation.generate()
+            if case .failed(let failure) = comment.translation.state { translationFailure = failure }
+        }
+    }
 
-            while await group.next() != nil {
-                // Nobody would see more of them after a change of the settings, or without the article or the comment.
-                guard settings.revision == revision, !isPaused, comments.contains(where: { $0 === comment }),
-                    let reply = waiting.popFirst()
-                else { continue }
-                group.addTask { await reply.translate() }
+    /// Translates a comment that the reader has seen for a moment, if they want that.
+    public func translateSeen(_ comment: CommentModel) {
+        seenComments.append(comment)
+        translateSeenComments()
+    }
+
+    private func translateSeenComments() {
+        while runningTranslations < Self.maximumConcurrentTranslations, !seenComments.isEmpty {
+            let comment = seenComments.removeFirst()
+            guard comment.needsTranslation else { continue }
+            runningTranslations += 1
+            Task {
+                await comment.translation.generate()
+                runningTranslations -= 1
+                checkTranslation(of: comment)
+                translateSeenComments()
             }
         }
-        // Otherwise it ended early, and the failure can be from an earlier try.
-        guard waiting.isEmpty else { return nil }
-        for case .failed(let failure) in replies(below: comment).map(\.translation.state) { return failure }
-        return nil
+    }
+
+    /// Stops before many more requests fail for the same reason.
+    private func checkTranslation(of comment: CommentModel) {
+        switch comment.translation.state {
+        case .notRequested, .loading:
+            break
+        case .ready:
+            failedTranslationsInARow = 0
+        case .failed(let failure):
+            failedTranslationsInARow += 1
+            // The reader may have changed their mind in the meantime.
+            guard comment.prefersTranslation, !isPaused,
+                failure.needsSettings || failedTranslationsInARow >= Self.maximumTranslationFailures
+            else { return }
+            seenComments = []
+            prefersTranslation = false
+            for comment in comments { comment.stopWaiting() }
+            translationFailure = failure
+        }
     }
 
     private func replies(below comment: CommentModel) -> ArraySlice<CommentModel> {
@@ -189,14 +231,23 @@ public final class Article {
     /// - Parameter earlier: Comments that were on screen before. Those that did not change keep their translation.
     private func append(_ batch: [ThreadedComment], keeping earlier: [Int: CommentModel] = [:]) {
         var parents = Dictionary(uniqueKeysWithValues: comments.map { ($0.id, $0) })
+        var previous = comments.last
         var added: [CommentModel] = []
         for entry in batch {
             let model = if let same = earlier[entry.comment.id], same.shows(entry) {
                 same
             } else {
-                CommentModel(entry, assistant: assistant, settings: settings)
+                CommentModel(
+                    entry,
+                    isTranslated: entry.parentID.flatMap { parents[$0]?.prefersTranslatedReplies } ?? prefersTranslation,
+                    assistant: assistant,
+                    settings: settings
+                )
             }
             model.replyCount = 0
+            model.endsThread = true
+            previous?.endsThread = model.depth == 0
+            previous = model
             parents[model.id] = model
             if let parentID = entry.parentID { parents[parentID]?.replyCount += 1 }
             added.append(model)

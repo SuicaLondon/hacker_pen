@@ -19,7 +19,9 @@ struct TranslationSection: View {
                 }
             }
         } header: {
+            #if os(iOS)
             Text("Translation")
+            #endif
         } footer: {
             Text(settings.display.explanation)
         }

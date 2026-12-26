@@ -53,7 +53,7 @@ extension Feed {
         }
     }
 
-    /// The short name in a tab bar or picker.
+    /// The short name of its tab on iPhone and iPad.
     var name: LocalizedStringResource {
         switch self {
         case .top: LocalizedStringResource("Top", comment: "Short name of the list of top stories.")
@@ -70,7 +70,7 @@ extension Feed {
         case .new: "clock"
         case .best: "trophy"
         case .ask: "questionmark.bubble"
-        case .show: "sparkles.rectangle.stack"
+        case .show: "hammer"
         }
     }
 }
@@ -108,16 +108,5 @@ extension RelativeTime {
     /// For VoiceOver, which reads “m” and “h” as minutes and hours, but “d” as a letter.
     var spokenLabel: LocalizedStringResource {
         if case .days(let count) = self { "\(count) days ago" } else { label }
-    }
-
-    /// For a line of short facts, such as “5M”.
-    var shortLabel: LocalizedStringResource {
-        switch self {
-        case .now: LocalizedStringResource("NOW", comment: "Age of a story that is less than a minute old.")
-        case .minutes(let count): LocalizedStringResource("\(count)M", comment: "Age of a story in minutes.")
-        case .hours(let count): LocalizedStringResource("\(count)H", comment: "Age of a story in hours.")
-        case .days(let count): LocalizedStringResource("\(count)D", comment: "Age of a story in days.")
-        case .date(let date): "\(date.formatted(.dateTime.month(.abbreviated).day()).localizedUppercase)"
-        }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import HackerPenKit
 
@@ -47,6 +48,20 @@ struct HackerNewsClientTests {
     }
 
     @Test(arguments: [
+        ("https://example.com/a", "E"),
+        ("https://en.wikipedia.org/wiki/A", "W"),
+        ("https://www.bbc.co.uk/news", "B"),
+        ("https://co.uk", "C"),
+        ("https://x.ai", "X"),
+        ("http://localhost", nil),
+        (nil, nil),
+    ] as [(String?, String?)])
+    func `A website has the first letter of its name`(address: String?, initial: String?) async throws {
+        await server.story(1, url: address)
+        #expect(try #require(await client.story(1)).siteInitial == initial)
+    }
+
+    @Test(arguments: [
         #"null"#,
         #"{"id":1,"type":"job","title":"Hiring"}"#,
         #"{"id":1,"type":"story","title":"Gone","deleted":true}"#,
@@ -59,8 +74,41 @@ struct HackerNewsClientTests {
 
     @Test func `Stories keep the order of the feed`() async throws {
         for id in 1...5 { await server.story(id) }
+        await server.hold("item/5.json")
+        let stories = client.stories([5, 3, 1, 4], count: 3, refresh: false)
+        try await eventually { await server.count("item/1.json") == 1 }
+        await server.release("item/5.json")
+        var ids: [Int?] = []
+        for try await story in stories { ids.append(story?.id) }
+        #expect(ids == [5, 3, 1])
+        #expect(await server.count("item/4.json") == 0)
+    }
+
+    @Test func `Another story takes the place of what is not shown`() async throws {
+        for id in 1...5 { await server.story(id) }
+        await server.story(1, type: "job")
         await server.story(3, type: "job")
-        #expect(try await client.stories([5, 3, 1, 4]).map(\.id) == [5, 1, 4])
+        var ids: [Int?] = []
+        for try await story in client.stories(1...5, count: 2, refresh: false) { ids.append(story?.id) }
+        #expect(ids == [nil, 2, nil, 4])
+
+        ids = []
+        for try await story in client.stories([1, 5, 3], count: 2, refresh: false) { ids.append(story?.id) }
+        #expect(ids == [nil, 5, nil])
+    }
+
+    @Test func `A story waits until it is prepared`() async throws {
+        await server.story(1)
+        await server.story(2, type: "job")
+        await server.story(3)
+        let prepared = Mutex<[Int]>([])
+        for try await story in client.stories(1...3, count: 2, refresh: false, prepare: { story in
+            await Task.yield()
+            prepared.withLock { $0.append(story.id) }
+        }) {
+            #expect(story == nil || prepared.withLock { $0.contains(story!.id) })
+        }
+        #expect(prepared.withLock { $0.sorted() } == [1, 3])
     }
 
     @Test func `A profile has the member's details`() async throws {

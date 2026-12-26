@@ -28,12 +28,6 @@ struct ProfileView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar {
-                    ToolbarItem {
-                        Button("Refresh", systemImage: "arrow.clockwise") {
-                            Task { await load(refresh: true) }
-                        }
-                        .disabled(isRefreshing)
-                    }
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }
                     }
@@ -100,7 +94,7 @@ private struct ProfileDetails: View {
                             .foregroundStyle(.ink)
                             .textSelection(.enabled)
                         Text("Hacker News user")
-                            .font(.metadata)
+                            .font(.footnote)
                             .foregroundStyle(.inkMuted)
                     }
                 }

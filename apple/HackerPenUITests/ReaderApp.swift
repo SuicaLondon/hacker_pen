@@ -26,23 +26,23 @@ final class ReaderApp {
         app.launch()
     }
 
-    func relaunch() {
-        app.launch()
-    }
-
-    /// Whether several columns fit on the screen.
+    /// Whether there is room for more than one thing on the screen.
     static var isWide: Bool { XCUIScreen.main.screenshot().image.size.width > 700 }
 
-    var stories: XCUIElement { app.collectionViews.firstMatch }
+    /// The front page, or the open article.
+    var page: XCUIElement { app.scrollViews.firstMatch }
 
-    var article: XCUIElement { app.scrollViews.firstMatch }
-
-    /// The label of a row starts with the rank, so the title is somewhere inside.
+    /// The label of a story also has its facts and its teaser.
     func story(_ title: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
     }
 
     func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
+
+    /// Opens the comments or the summary. Where they are beside or below the article, it is a switch.
+    func panelButton(_ label: String) -> XCUIElement {
+        (Self.isWide ? app.switches : app.buttons)[label].firstMatch
+    }
 
     /// The label ends with the current value.
     func setting(_ title: String) -> XCUIElement {
@@ -70,9 +70,23 @@ final class ReaderApp {
         return window.wait(for: \.frame.width, toEqual: height, timeout: patience)
     }
 
-    func scrollStories() {
-        stories.swipeUp()
-        stories.swipeUp()
+    /// Turned sideways, an iPad opens the sidebar by itself, and that can take the room for a column.
+    func closeSidebar() {
+        let button = app.buttons["Hide Sidebar"].firstMatch
+        guard button.waitForExistence(timeout: 2) else { return }
+        button.tapWhenReady()
+        _ = button.disappears()
+    }
+
+    /// Something behind the settings can have a button with the same name.
+    func closeSettings() {
+        app.navigationBars["Settings"].buttons["Close"].tapWhenReady()
+    }
+
+    /// Moves a finger up or down on something, and stays above a sheet that covers the lower half of the screen.
+    func drag(_ element: XCUIElement, by distance: CGFloat) {
+        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)))
     }
 
     /// Moves a finger from the left edge of the screen to its middle.

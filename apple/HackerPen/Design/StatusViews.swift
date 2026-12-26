@@ -20,17 +20,11 @@ struct LoadingView: View {
 struct EmptyStateView: View {
     let title: LocalizedStringKey
     let symbol: String
-    var message: LocalizedStringKey?
 
     var body: some View {
         ContentUnavailableView {
             Label(title, systemImage: symbol)
                 .foregroundStyle(.ink)
-        } description: {
-            if let message {
-                Text(message)
-                    .foregroundStyle(.inkMuted)
-            }
         }
     }
 }
@@ -60,7 +54,8 @@ extension View {
     /// Explains above the content why it is not the newest. A reader who has scrolled down sees it too.
     func refreshFailureBar(_ failure: Binding<RequestFailure?>) -> some View {
         // The condition is inside of the bar, because one around it would make the content again.
-        safeAreaBar(edge: .top, spacing: 0) {
+        // A bar with the effect of `safeAreaBar` would take the leading margin away from a list beside a sidebar.
+        safeAreaInset(edge: .top, spacing: 0) {
             if let current = failure.wrappedValue {
                 RefreshFailureBar(failure: current) { failure.wrappedValue = nil }
             }
@@ -98,20 +93,8 @@ private struct RefreshFailureBar: View {
         .background(.surface, in: .rect(cornerRadius: 12))
         .padding(.horizontal, Spacing.medium)
         .padding(.vertical, Spacing.xSmall)
+        // Nothing of the content may look out around the bar.
+        .background(.paper, ignoresSafeAreaEdges: .horizontal)
         .onAppear { announce("Could not refresh.") }
-    }
-}
-
-extension View {
-    /// Turns an icon into a spinner of the same size.
-    func spinner(_ label: LocalizedStringKey, when isBusy: Bool) -> some View {
-        opacity(isBusy ? 0 : 1)
-            .overlay {
-                if isBusy {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(label)
-                }
-            }
     }
 }

@@ -6,7 +6,7 @@ struct PrivacyPolicyView: View {
             LazyVStack(alignment: .leading, spacing: Spacing.medium) {
                 ForEach(PrivacyPolicy.paragraphs) { paragraph in
                     Text(paragraph.text)
-                        .font(paragraph.isHeading ? .headline : .body)
+                        .font(paragraph.isHeading ? .rowTitle : .reading)
                         .foregroundStyle(paragraph.isHeading ? .ink : .inkMuted)
                         .padding(.top, paragraph.isHeading ? Spacing.small : 0)
                         .accessibilityAddTraits(paragraph.isHeading ? .isHeader : [])
@@ -17,7 +17,9 @@ struct PrivacyPolicyView: View {
             .readableWidth()
             .padding(.vertical, Spacing.xLarge)
         }
+        #if os(iOS)
         .background(.paper)
+        #endif
     }
 }
 

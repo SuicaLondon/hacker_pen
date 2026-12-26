@@ -33,7 +33,7 @@ struct RichTextBlockView: View {
         case .code(let code):
             ScrollView(.horizontal) {
                 Text(code)
-                    .font(.callout.monospaced())
+                    .font(.code)
                     .textSelection(.enabled)
                     .padding(Spacing.small)
             }

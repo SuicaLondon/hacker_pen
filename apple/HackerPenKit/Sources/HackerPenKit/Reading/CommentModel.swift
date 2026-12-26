@@ -10,19 +10,23 @@ public final class CommentModel: Identifiable {
     public let depth: Int
     /// Direct replies that are part of the discussion.
     public internal(set) var replyCount = 0
+    /// Whether no reply follows. The next comment, if there is one, starts another thread.
+    public internal(set) var endsThread = true
 
     public let translation: AIAnswer
     /// Whether the reader wants to see the translation once there is one.
-    private(set) var prefersTranslation = false
+    public internal(set) var prefersTranslation: Bool
+    /// The same for the replies below.
+    public internal(set) var prefersTranslatedReplies: Bool
+    /// What the reader has chosen for the discussion or the thread around the comment.
+    private var surroundingChoice: Bool
 
-    /// The settings revision for which the replies are being translated.
-    var repliesRevision: Int?
-    private let settings: AISettings
-
-    init(_ entry: ThreadedComment, assistant: AIAssistant, settings: AISettings) {
+    init(_ entry: ThreadedComment, isTranslated: Bool, assistant: AIAssistant, settings: AISettings) {
         comment = entry.comment
         depth = entry.depth
-        self.settings = settings
+        prefersTranslation = isTranslated
+        prefersTranslatedReplies = isTranslated
+        surroundingChoice = isTranslated
 
         let text = entry.comment.text.plainText
         translation = AIAnswer(settings: settings) { try await assistant.translation(of: text, using: $0) }
@@ -39,22 +43,26 @@ public final class CommentModel: Identifiable {
         return text
     }
 
-    public var isTranslatingReplies: Bool {
-        repliesRevision == settings.revision
+    /// Whether the comment waits until the reader sees it, because every translation costs money.
+    public var needsTranslation: Bool {
+        prefersTranslation && translation.state == .notRequested
     }
 
-    /// Switches between the original and the translation, which is requested the first time.
-    public func toggleTranslation() async {
-        switch translation.state {
-        case .loading: return
-        case .ready: prefersTranslation.toggle()
-        case .notRequested, .failed: await translate()
-        }
+    /// Whether the reader has chosen something else for this comment than for the ones around it.
+    public var isException: Bool { prefersTranslation != surroundingChoice }
+
+    /// Adopts a choice for the discussion or the thread. It also covers the replies, and what was chosen before it.
+    func follow(isTranslated: Bool) {
+        if isTranslated { translation.forgetFailure() }
+        surroundingChoice = isTranslated
+        prefersTranslation = isTranslated
+        prefersTranslatedReplies = isTranslated
     }
 
-    /// Requests the translation. The original stays visible until it arrives.
-    func translate() async {
-        prefersTranslation = true
-        await translation.generate()
+    /// Keeps only what is already translated.
+    func stopWaiting() {
+        let hasTranslation = visibleTranslation != nil
+        follow(isTranslated: false)
+        prefersTranslation = hasTranslation
     }
 }

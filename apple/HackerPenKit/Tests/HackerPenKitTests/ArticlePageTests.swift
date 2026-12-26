@@ -298,12 +298,38 @@ struct ArticlePageTests {
         #expect(page.currentView == new)
     }
 
+    @Test(arguments: [("", 3000), ("place.width = 1; place.height *= 2;", 1500)], [false, true])
+    func `The reader comes back to the same place in the page`(
+        change: (script: String, position: Int), isInAHurry: Bool
+    ) async throws {
+        server.pages["/story"] = "<title>Story</title><p style='height: 9000px'>Hello"
+        let page = try page("/story")
+        let (old, new) = (UUID(), UUID())
+        page.show(in: old)
+        try await eventually { page.hasContent }
+        try await run("scrollTo(0, 3000)", in: page)
+        page.pause()
+        try await eventually { (try? await run("return window.place !== undefined", in: page)) as? Bool == true }
+
+        // Without a view, the page has another size, and WebKit can lose the place.
+        if isInAHurry { page.show(in: new) } else { page.remove(from: old) }
+        try await run("scrollTo(0, 100); \(change.script)", in: page)
+        if isInAHurry { page.remove(from: old) } else { page.show(in: new) }
+        #expect(page.isReturning)
+        try await eventually { !page.isReturning }
+        #expect(try await run("return Math.round(scrollY)", in: page) as? Int == change.position)
+    }
+
     /// With the encoding, because WebKit would otherwise wait for more before it reads anything.
     private static let html = ["Content-Type": "text/html; charset=utf-8"]
 
     /// WebKit paints nothing without a window, so the page has to believe it.
     private func paint(_ page: ArticlePage) async throws {
-        _ = try await page.webPage.callJavaScript("performance.getEntriesByName = () => [1]", contentWorld: .defaultClient)
+        try await run("performance.getEntriesByName = () => [1]", in: page)
+    }
+
+    @discardableResult private func run(_ script: String, in page: ArticlePage) async throws -> Any? {
+        try await page.webPage.callJavaScript(script, contentWorld: .defaultClient)
     }
 
     private func page(_ path: String) throws -> ArticlePage {

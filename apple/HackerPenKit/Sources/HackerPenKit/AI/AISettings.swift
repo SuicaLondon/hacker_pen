@@ -104,6 +104,16 @@ public final class AISettings {
         )
     }
 
+    /// What the reader has to add before a model can answer. `nil` when nothing is missing.
+    func missingSetup() async -> AIFailure? {
+        do {
+            _ = try await setup()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
     private func requiredKey(for provider: AIProvider) async throws(AIFailure) -> String {
         guard let key = try? await key(for: provider) else { throw .missingKey }
         return key

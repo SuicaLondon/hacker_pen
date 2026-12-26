@@ -43,6 +43,21 @@ struct HeaderVisibilityTests {
         #expect(header.isHidden)
     }
 
+    @Test mutating func `A jump leaves the header as it is`() {
+        header.jump(to: 5743)
+        header.jump(to: 6000)
+        scroll(through: 6023)
+        #expect(!header.isHidden)
+        scroll(through: 6024)
+        #expect(header.isHidden)
+
+        header.jump(to: 3000)
+        scroll(through: 2985)
+        #expect(header.isHidden)
+        scroll(through: 2984)
+        #expect(!header.isHidden)
+    }
+
     @Test mutating func `The header is visible at the top`() {
         scroll(through: 0, 100, 20, 9)
         #expect(header.isHidden)

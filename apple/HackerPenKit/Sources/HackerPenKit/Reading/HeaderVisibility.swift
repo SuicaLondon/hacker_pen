@@ -36,4 +36,11 @@ public struct HeaderVisibility: Hashable, Sendable {
         turningPoint = position
         awaitsShift = true
     }
+
+    /// Goes on from a distance that the reader has not scrolled to.
+    public mutating func jump(to position: CGFloat) {
+        turningPoint = position
+        latest = position
+        awaitsShift = false
+    }
 }

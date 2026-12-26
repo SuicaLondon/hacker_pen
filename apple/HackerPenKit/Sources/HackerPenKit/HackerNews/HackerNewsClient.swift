@@ -27,17 +27,54 @@ public struct HackerNewsClient: Sendable {
         }
     }
 
-    /// Loads stories at the same time and returns them in the order of `ids`, leaving out everything that is not a visible story.
-    func stories(_ ids: some Collection<Int>, refresh: Bool = false) async throws -> [Story] {
-        try await withThrowingTaskGroup(of: (Int, Story?).self) { group in
-            for (offset, id) in ids.enumerated() {
-                group.addTask { (offset, try await story(id, refresh: refresh)) }
+    /// Loads the first `count` stories behind `ids` at the same time, and hands them over in this order, each as soon as all
+    /// before it are there. `nil` stands for something that is not shown, and does not count.
+    ///
+    /// When one of them fails, those before it still arrive.
+    ///
+    /// - Parameter prepare: Is called for every story as soon as it arrives. The story waits for the end.
+    func stories(
+        _ ids: some Collection<Int>, count: Int, refresh: Bool, prepare: @escaping @Sendable (Story) async -> Void = { _ in }
+    ) -> AsyncThrowingStream<Story?, any Error> {
+        let ids = Array(ids)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                await withTaskGroup(of: (Int, Result<Story?, any Error>).self) { group in
+                    var requested = 0
+                    func requestNext() {
+                        guard requested < ids.count else { return }
+                        group.addTask { [place = requested, id = ids[requested]] in
+                            do {
+                                let story = try await story(id, refresh: refresh)
+                                if let story { await prepare(story) }
+                                return (place, .success(story))
+                            } catch {
+                                return (place, .failure(error))
+                            }
+                        }
+                        requested += 1
+                    }
+                    for _ in 0..<count { requestNext() }
+
+                    var arrivals: [Int: Result<Story?, any Error>] = [:]
+                    var next = 0
+                    for await (place, result) in group {
+                        arrivals[place] = result
+                        // Another one takes the place of what is not shown.
+                        if case .success(nil) = result { requestNext() }
+                        while case .success(let story)? = arrivals[next] {
+                            continuation.yield(story)
+                            next += 1
+                        }
+                        if case .failure(let error)? = arrivals[next] {
+                            group.cancelAll()
+                            return continuation.finish(throwing: error)
+                        }
+                    }
+                    continuation.finish()
+                }
             }
-            var stories: [(offset: Int, story: Story)] = []
-            for try await (offset, story) in group {
-                if let story { stories.append((offset, story)) }
-            }
-            return stories.sorted { $0.offset < $1.offset }.map(\.story)
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 

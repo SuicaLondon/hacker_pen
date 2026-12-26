@@ -8,24 +8,23 @@ struct CopyButton: View {
 
     var body: some View {
         Button {
-            copy()
+            copyToPasteboard(text)
             isCopied = true
         } label: {
             Label(isCopied ? "Copied" : title, systemImage: isCopied ? "checkmark" : "doc.on.doc")
         }
-        .contentButtonStyle()
         .task(id: isCopied) {
             guard isCopied, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
             isCopied = false
         }
     }
+}
 
-    private func copy() {
-        #if os(iOS)
-        UIPasteboard.general.string = text
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        #endif
-    }
+func copyToPasteboard(_ text: String) {
+    #if os(iOS)
+    UIPasteboard.general.string = text
+    #else
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+    #endif
 }

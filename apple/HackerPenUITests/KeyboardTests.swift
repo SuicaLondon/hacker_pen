@@ -9,13 +9,25 @@ final class KeyboardTests: ReaderTestCase {
         XCTAssertTrue(reader.story("Show how a compiler works").appears())
         reader.button("New").tapWhenReady()
         XCTAssertTrue(reader.story("Story number 101").appears())
-        reader.scrollStories()
-        XCTAssertFalse(reader.story("Story number 101").exists)
+        reader.page.swipeUp()
+        reader.page.swipeUp()
+        XCTAssertFalse(reader.story("Story number 101").isHittable)
 
         wakeKeyboard()
         reader.press("r", .command)
         XCTAssertTrue(reader.hint("Could not refresh.").appears())
-        XCTAssertFalse(reader.story("Story number 101").exists)
+        XCTAssertFalse(reader.story("Story number 101").isHittable)
+    }
+
+    func testNextStoryOpensWithoutTheList() {
+        reader.story("Show how a compiler works").tapWhenReady()
+        XCTAssertTrue(reader.panelButton("Comments (4)").appears())
+
+        wakeKeyboard()
+        reader.press(XCUIKeyboardKey.downArrow.rawValue, [.command, .option])
+        XCTAssertTrue(reader.text("Something about compilers.").appears())
+        reader.press(XCUIKeyboardKey.upArrow.rawValue, [.command, .option])
+        XCTAssertTrue(reader.panelButton("Comments (4)").appears())
     }
 
     func testDiscussionOpensAndLeadsBackStepByStep() {
@@ -29,14 +41,19 @@ final class KeyboardTests: ReaderTestCase {
         reader.press("[", .command)
         XCTAssertTrue(reader.text("No comments yet").disappears())
         XCTAssertTrue(article.exists)
-        reader.press("[", .command)
+        // An iPad takes this for Escape, which tests cannot press.
+        reader.press(".", .command)
         XCTAssertTrue(article.disappears())
     }
 
     func testSettingsOpenAndNothingBehindThemReacts() {
-        reader.story("What are you reading?").tapWhenReady()
-
+        let story = reader.story("What are you reading?")
+        XCTAssertTrue(story.appears())
+        // The system opens its own settings with this key as long as it does not know the shortcuts of the app.
         wakeKeyboard()
+        story.tapWhenReady()
+        XCTAssertTrue(reader.text("Something about compilers.").appears())
+
         reader.press(",", .command)
         reader.setting("Active model").tapWhenReady()
         XCTAssertTrue(reader.text("Add an API key to choose a model.").appears())
@@ -44,12 +61,14 @@ final class KeyboardTests: ReaderTestCase {
         XCTAssertTrue(reader.setting("Active model").appears())
         reader.press("[", .command)
 
-        reader.button("Close").tapWhenReady()
+        reader.closeSettings()
         XCTAssertTrue(reader.text("Something about compilers.").appears())
     }
 
-    /// The system sometimes keeps the first key after a launch for itself, so one without a meaning goes first.
+    /// The system learns the shortcuts of the app only after the first key since its launch, and sometimes only after the
+    /// second. So a key without a meaning goes first, twice.
     private func wakeKeyboard() {
+        reader.press("j", .command)
         reader.press("j", .command)
     }
 }

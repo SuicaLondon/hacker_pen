@@ -10,7 +10,7 @@ struct TextPostView: View {
         ScrollView {
             VStack(spacing: Spacing.large) {
                 Text(story.displayTitle)
-                    .font(.title2.bold())
+                    .font(.articleTitle)
                     .accessibilityAddTraits(.isHeader)
                     .readableWidth()
                 if let text = story.text {
@@ -21,7 +21,9 @@ struct TextPostView: View {
                         }
                     }
                     .scrollTargetLayout()
+                    .font(.reading)
                     CopyButton(title: "Copy text", text: text.plainText)
+                        .contentButtonStyle()
                         .readableWidth()
                 } else {
                     Text("No story text available.")

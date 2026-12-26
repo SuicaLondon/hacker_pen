@@ -7,29 +7,19 @@ struct SummaryPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Spacing.large) {
-                Text(article.story.displayTitle)
-                    .font(.headline)
-                    .foregroundStyle(.inkMuted)
-                    .readableWidth()
-                if let summary = article.summary {
-                    SummaryContent(state: summary.state) {
-                        Task { await article.generateSummary() }
+            if let summary = article.summary {
+                SummaryContent(state: summary.state) {
+                    Task { await article.generateSummary() }
+                }
+                .padding(.vertical, Spacing.large)
+                .onChange(of: summary.state) { _, state in
+                    switch state {
+                    case .ready: announce("Summary ready")
+                    case .failed(let failure): announce(failure.message)
+                    case .notRequested, .loading: break
                     }
-                    .onChange(of: summary.state) { _, state in
-                        switch state {
-                        case .ready: announce("Summary ready")
-                        case .failed(let failure): announce(failure.message)
-                        case .notRequested, .loading: break
-                        }
-                    }
-                } else {
-                    Text("Only stories with a URL can be summarized.")
-                        .foregroundStyle(.inkMuted)
-                        .readableWidth()
                 }
             }
-            .padding(.vertical, Spacing.large)
         }
         .keepsPlace(at: $article.topSummaryBlockID, first: 0)
     }
@@ -63,8 +53,15 @@ private struct SummaryContent: View {
         case .ready(let text):
             MarkdownView(text: MarkdownText(text))
                 .typesetting(for: settings.language)
-            CopyButton(title: "Copy summary", text: text)
-                .readableWidth()
+        case .failed(let failure) where failure == .missingKey || failure == .missingModel:
+            // Nothing went wrong yet.
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                Text(failure.message)
+                    .foregroundStyle(.ink)
+                SettingsButton()
+                    .contentButtonStyle()
+            }
+            .readableWidth()
         case .failed(let failure):
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 Label("Failed to summarize.", systemImage: "exclamationmark.triangle")
@@ -94,6 +91,7 @@ private struct MarkdownView: View {
             }
         }
         .scrollTargetLayout()
+        .font(.reading)
         .lineSpacing(3)
         .foregroundStyle(.ink)
         .tint(.brand)
@@ -108,7 +106,7 @@ private struct MarkdownBlockView: View {
         switch block.kind {
         case .heading:
             Text(block.text)
-                .font(.headline)
+                .font(.rowTitle)
                 .accessibilityAddTraits(.isHeader)
         case .paragraph:
             Text(block.text)

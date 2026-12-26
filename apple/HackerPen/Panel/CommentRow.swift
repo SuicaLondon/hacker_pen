@@ -1,54 +1,76 @@
 import HackerPenKit
 import SwiftUI
 
-/// A comment, its translation, and the controls for both.
+/// A comment with its translation, its author and a menu, as a part of its thread.
 struct CommentRow: View {
     let comment: CommentModel
     let article: Article
+    @State private var isOnScreen = false
+    @Environment(Reader.self) private var reader
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        let isSeen = isOnScreen && scenePhase == .active && !reader.isCovered
         VStack(alignment: .leading, spacing: 0) {
-            CommentHeader(comment: comment)
+            CommentHeader(comment: comment, article: article)
             CommentText(comment: comment)
-            if case .failed(let failure) = comment.translation.state {
-                Text(failure.message)
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
-                    .padding(.top, Spacing.small)
-            }
-            if comment.replyCount > 0 {
-                TranslateRepliesButton(comment: comment, article: article)
-            }
         }
-        .padding(.bottom, comment.replyCount > 0 ? Spacing.xSmall : Spacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(ThreadIndentation(depth: comment.depth))
+        .modifier(ThreadBlock(startsThread: comment.depth == 0, endsThread: comment.endsThread))
+        // A larger part of a very long comment never fits on the screen.
+        .onScrollVisibilityChange(threshold: 0.05) { isOnScreen = $0 }
+        .task(id: isSeen && comment.needsTranslation) {
+            guard isSeen, comment.needsTranslation else { return }
+            // Comments that only pass by cost nothing.
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            article.translateSeen(comment)
+        }
     }
 }
 
 private struct CommentHeader: View {
     let comment: CommentModel
+    let article: Article
 
     var body: some View {
-        // Long names and large text need two lines.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Spacing.small) {
-                author
-                CommentFacts(comment: comment)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+            // Long names and large text need two lines.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                    author
+                    CommentDetails(comment: comment, article: article)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    author
+                    CommentDetails(comment: comment, article: article)
+                }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                author
-                HStack(spacing: Spacing.small) { CommentFacts(comment: comment) }
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            CommentMenu(comment: comment, article: article)
         }
-        .buttonStyle(.plain)
     }
 
     /// For VoiceOver, this is a heading that also tells how deep a reply is.
     private var author: some View {
-        AuthorButton(author: comment.comment.author, name: comment.comment.displayAuthor)
-            .accessibilityValue("Level \(comment.depth + 1)")
-            .accessibilityAddTraits(.isHeader)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+            AuthorButton(author: comment.comment.author, name: comment.comment.displayAuthor)
+                .accessibilityValue("Level \(comment.depth + 1)")
+                .accessibilityAddTraits(.isHeader)
+            if let author = comment.comment.author, author == article.story.author {
+                StoryAuthorMark()
+            }
+        }
+    }
+}
+
+extension View {
+    /// Room for a finger around one line of text. Most of it is above, where the space between two comments is, so that the
+    /// text below stays close to its author.
+    fileprivate func commentHeaderTarget() -> some View {
+        padding(.top, 18)
+            .padding(.bottom, 6)
+            .contentShape(.rect)
     }
 }
 
@@ -62,85 +84,129 @@ private struct AuthorButton: View {
             reader.profileID = author
         } label: {
             Text(name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.ink)
-                .frame(minHeight: minimumTargetSize)
+                .font(.name)
+                .foregroundStyle(author == nil ? .inkMuted : .ink)
+                .commentHeaderTarget()
                 // Short names are hard to hit.
                 .padding(.horizontal, Spacing.medium)
                 .contentShape(.rect)
                 .padding(.horizontal, -Spacing.medium)
         }
+        .buttonStyle(.words)
         .disabled(author == nil)
         .accessibilityHint("Opens the profile")
     }
 }
 
-/// The age, the number of replies and the button for a translation. Needs a horizontal stack around it.
-private struct CommentFacts: View {
-    let comment: CommentModel
-
+/// Marks comments by the person who posted the story, with the letters that Hacker News readers use for it.
+private struct StoryAuthorMark: View {
     var body: some View {
-        let time = RelativeTime(from: comment.comment.date)
-        Text(time.label)
-            .font(.metadata)
-            .foregroundStyle(.inkMuted)
-            .accessibilityLabel(time.spokenLabel)
-        Spacer(minLength: 0)
-        if comment.replyCount > 0 {
-            Label("\(comment.replyCount)", systemImage: "bubble")
-                .labelStyle(.titleAndIcon)
-                .font(.metadata)
-                .foregroundStyle(.inkMuted)
-                .fixedSize()
-                .accessibilityLabel("\(comment.replyCount) replies")
-        }
-        TranslateButton(comment: comment)
+        Text("OP", comment: "Short for “original poster”, beside a comment by the author of the story.")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.brand)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(.highlight, in: .rect(cornerRadius: 4))
+            .accessibilityLabel("Author of the story")
     }
 }
 
-private struct TranslateButton: View {
+/// The age and the number of replies. A translation that is on its way takes their place, so that nothing below moves.
+private struct CommentDetails: View {
     let comment: CommentModel
+    let article: Article
 
     var body: some View {
-        let showsTranslation = comment.visibleTranslation != nil
+        HStack(spacing: Spacing.small) {
+            if comment.prefersTranslation, comment.translation.state == .loading {
+                Text("Translating…")
+            } else if comment.prefersTranslation, case .failed = comment.translation.state {
+                Text("Not translated")
+                link("Try again", isTranslated: true)
+            } else {
+                facts
+                if comment.isException, comment.visibleTranslation != nil {
+                    link("Show original", isTranslated: false)
+                } else if comment.isException, !comment.prefersTranslation {
+                    link("Show translation", isTranslated: true)
+                }
+            }
+        }
+        .font(.detail)
+        .foregroundStyle(.inkMuted)
+    }
+
+    private var facts: some View {
+        let time = RelativeTime(from: comment.comment.date)
+        let replies: LocalizedStringResource = "\(comment.replyCount) replies"
+        // While the discussion loads, the number would grow in front of the reader.
+        let hidesReplies = comment.replyCount == 0 || article.commentsPhase == .loading
+        return Text(hidesReplies ? "\(time.label)" : "\(time.label) · \(replies)")
+            .accessibilityLabel(hidesReplies ? "\(time.spokenLabel)" : "\(time.spokenLabel), \(replies)")
+    }
+
+    private func link(_ title: LocalizedStringKey, isTranslated: Bool) -> some View {
         Button {
-            Task {
-                await comment.toggleTranslation()
-                announceResult()
+            article.setTranslated(isTranslated, comment)
+        } label: {
+            Text(title)
+                .foregroundStyle(.brand)
+                .commentHeaderTarget()
+        }
+        .buttonStyle(.words)
+    }
+}
+
+private struct CommentMenu: View {
+    let comment: CommentModel
+    let article: Article
+    @Environment(Reader.self) private var reader
+
+    var body: some View {
+        Menu {
+            Section {
+                Button(comment.prefersTranslation ? "Show original" : "Translate", systemImage: "translate") {
+                    article.setTranslated(!comment.prefersTranslation, comment)
+                }
+                if comment.replyCount > 0 {
+                    Button(
+                        comment.prefersTranslatedReplies ? "Show original replies" : "Translate replies",
+                        systemImage: "bubble.left.and.text.bubble.right"
+                    ) {
+                        Task { await article.setTranslated(!comment.prefersTranslatedReplies, for: .replies(comment)) }
+                    }
+                }
+            }
+            Section {
+                Button("Copy", systemImage: "doc.on.doc") {
+                    copyToPasteboard(comment.visibleTranslation ?? comment.comment.text.plainText)
+                }
+                if let author = comment.comment.author {
+                    Button("Show profile", systemImage: "person.crop.circle") { reader.profileID = author }
+                }
             }
         } label: {
-            Label(showsTranslation ? "Show original" : "Translate comment", systemImage: symbol)
+            Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
-                .foregroundStyle(tint)
-                .spinner("Translating", when: isLoading)
-                .frame(minWidth: minimumTargetSize, minHeight: minimumTargetSize)
-                .contentShape(.rect)
+                .font(.name)
+                .foregroundStyle(.inkMuted)
+                // The symbol is in line with the text on the right.
+                .frame(minWidth: minimumTargetSize, alignment: .trailing)
+                .commentHeaderTarget()
         }
-        .disabled(isLoading)
-        .help(showsTranslation ? "Show original" : "Translate comment")
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .fixedSize()
     }
+}
 
-    private var isLoading: Bool { comment.translation.state == .loading }
-
-    private func announceResult() {
-        switch comment.translation.state {
-        case .ready: announce(comment.visibleTranslation == nil ? "Showing the original" : "Showing the translation")
-        case .failed(let failure): announce(failure.message)
-        case .notRequested, .loading: break
-        }
-    }
-
-    private var symbol: String {
-        if comment.visibleTranslation != nil { return "arrow.uturn.backward" }
-        if case .failed = comment.translation.state { return "exclamationmark.circle" }
-        return "translate"
-    }
-
-    private var tint: Color {
-        switch comment.translation.state {
-        case .ready: .brand
-        case .failed: .danger
-        case .notRequested, .loading: .inkMuted
+extension Article {
+    /// Switches one comment and tells VoiceOver, because the text is not where the button is.
+    fileprivate func setTranslated(_ isTranslated: Bool, _ comment: CommentModel) {
+        Task {
+            await setTranslated(isTranslated, for: .comment(comment))
+            guard translationFailure == nil else { return }
+            announce(comment.visibleTranslation == nil ? "Showing the original" : "Showing the translation")
         }
     }
 }
@@ -162,7 +228,8 @@ private struct CommentText: View {
                 RichTextView(text: comment.comment.text)
             }
         }
-        .font(.callout)
+        .font(.reading)
+        .lineSpacing(3)
         .foregroundStyle(.ink)
     }
 }
@@ -199,62 +266,5 @@ private struct TranslatedText: View {
         Text(text)
             .textSelection(.enabled)
             .typesetting(for: settings.language)
-    }
-}
-
-private struct TranslateRepliesButton: View {
-    let comment: CommentModel
-    let article: Article
-
-    var body: some View {
-        let isTranslating = comment.isTranslatingReplies
-        Button {
-            Task {
-                let failure = await article.translateReplies(to: comment)
-                announce(failure?.message ?? "Finished translating the replies")
-            }
-        } label: {
-            Label {
-                Text("Translate replies")
-            } icon: {
-                Image(systemName: "translate")
-                    .spinner("Translating", when: isTranslating)
-            }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.brand)
-            .frame(minHeight: minimumTargetSize)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(isTranslating)
-    }
-}
-
-/// Moves replies to the right and connects them to their thread with lines.
-private struct ThreadIndentation: ViewModifier {
-    /// Deeper replies stay at this level, so that their text keeps a readable width on a phone.
-    private static let maximumLevel = 8
-    private static let step: CGFloat = 12
-
-    let depth: Int
-
-    func body(content: Content) -> some View {
-        let level = min(depth, Self.maximumLevel)
-        content
-            .padding(.leading, CGFloat(level) * Self.step)
-            .background(alignment: .leading) {
-                HStack(spacing: Self.step - 1) {
-                    ForEach(0..<level, id: \.self) { index in
-                        Rectangle()
-                            .fill(index == level - 1 ? .brand.opacity(0.6) : Color.rule)
-                            .frame(width: 1)
-                    }
-                }
-            }
-            .overlay(alignment: .top) {
-                if depth == 0 {
-                    Rectangle().fill(.rule).frame(height: 1)
-                }
-            }
     }
 }

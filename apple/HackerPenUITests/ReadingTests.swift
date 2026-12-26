@@ -11,7 +11,7 @@ final class ReadingTests: ReaderTestCase {
 
     func testCommentLeadsToTheProfileOfItsAuthor() {
         reader.story("Show how a compiler works").tapWhenReady()
-        reader.button("Comments (4)").tapWhenReady()
+        reader.panelButton("Comments (4)").tapWhenReady()
         XCTAssertTrue(reader.text("You are welcome.").appears())
         reader.button("ada").tapWhenReady()
         XCTAssertTrue(reader.text("Karma").appears())
@@ -20,30 +20,30 @@ final class ReadingTests: ReaderTestCase {
 
     func testSummaryAsksForAKeyAndAModelFirst() {
         reader.story("Show how a compiler works").tapWhenReady()
-        reader.button("Summary").tapWhenReady()
+        reader.panelButton("Summary").tapWhenReady()
         XCTAssertTrue(reader.text("Add an AI API key in Settings first.").appears())
 
-        chooseModel(from: reader.button("Settings"))
+        chooseModel()
 
         reader.button("Generate summary").tapWhenReady()
         XCTAssertTrue(reader.text("Takeaway: it is simpler than it looks.").appears())
     }
 
-    func testCommentCanBeTranslatedAndShownInTheOriginalAgain() {
-        chooseModel(from: reader.button("Settings"))
+    func testDiscussionCanBeTranslatedAndShownInTheOriginalAgain() {
+        chooseModel()
         reader.story("Show how a compiler works").tapWhenReady()
-        reader.button("Comments (4)").tapWhenReady()
+        reader.panelButton("Comments (4)").tapWhenReady()
 
-        reader.button("Translate comment").tapWhenReady()
+        reader.button("Translate").tapWhenReady()
         XCTAssertTrue(reader.text("Translated comment.").appears())
         reader.button("Show original").tapWhenReady()
         XCTAssertTrue(reader.hint("They are short.").appears())
         XCTAssertFalse(reader.text("Translated comment.").exists)
     }
 
-    /// Saves a key, chooses the first model and closes the settings.
-    private func chooseModel(from settings: XCUIElement) {
-        settings.tapWhenReady()
+    /// Opens the settings, saves a key and chooses the first model.
+    private func chooseModel() {
+        reader.button("Settings").tapWhenReady()
         reader.setting("Active model").tapWhenReady()
         reader.setting("OpenAI").tapWhenReady()
         reader.keyField.tapWhenReady()
@@ -51,6 +51,6 @@ final class ReadingTests: ReaderTestCase {
         reader.button("Save").tapWhenReady()
         reader.button("gpt-6-luna").tapWhenReady()
         reader.button("BackButton").tapWhenReady()
-        reader.button("Close").tapWhenReady()
+        reader.closeSettings()
     }
 }

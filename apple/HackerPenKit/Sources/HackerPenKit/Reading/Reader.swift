@@ -1,6 +1,7 @@
+public import CoreGraphics
 public import Observation
 
-/// What one window shows: a feed, at most one article, and the panel with its comments and summary.
+/// What one window shows: a feed, at most one article, and the panel with its comments or its summary.
 @MainActor
 @Observable
 public final class Reader {
@@ -9,42 +10,30 @@ public final class Reader {
         case summary
     }
 
-    /// How much fits in the window side by side.
-    public enum Room: Comparable, Sendable {
-        case oneColumn
-        /// The stories and the article, or the article and the panel.
-        case twoColumns
-        case threeColumns
-    }
-
-    public var feed: Feed {
-        get { chosenFeed }
-        // Every feed has its own list, and the one in the window has to stay while its size changes.
-        set { if !isNewsResizing { chosenFeed = newValue } }
+    /// Another feed starts with its front page.
+    public var feed = Feed.top {
+        didSet {
+            guard feed != oldValue else { return }
+            closeArticle()
+            updateNews()
+        }
     }
     public private(set) var article: Article?
-    public private(set) var panel = Panel.comments
+    private var chosenPanel = Panel.comments
     /// The author of a comment whose profile is open.
     public var profileID: String?
     /// Whether the settings are in front of everything else. On the Mac they have their own window.
     public var showsSettings = false
     /// Whether the settings or a profile are in front of the stories, the article and the panel.
     public var isCovered: Bool { showsSettings || profileID != nil }
-    /// Set by the layout when the window changes its size.
-    public var room = Room.threeColumns {
-        didSet {
-            // Hidden stories come back when there is room for them again.
-            if room == .oneColumn { keepsNews = true }
-        }
-    }
-    /// Set by the layout while the column with the stories changes its size. Its list has to stay in the window then.
-    public var isNewsResizing = false
-    private var chosenFeed = Feed.top
-    /// Whether the stories stay beside an article, as far as there is room for them.
-    private var keepsNews = true
+    /// Whether there is room for a column beside an article. Set by the layout when the window changes its size.
+    public var fitsColumn = false
+    /// Whether the reader wants that column, as far as there is room for it.
+    private var keepsColumn = true
     private var keepsPanel = false
     /// Comes back when the reader opens the same story again, so that a mistake costs nothing.
     @ObservationIgnored private var closedArticle: Article?
+    @ObservationIgnored private var isUpdateDue = false
 
     private let services: Services
     private let stores: [Feed: FeedStore]
@@ -52,7 +41,7 @@ public final class Reader {
     public init(services: Services) {
         self.services = services
         stores = Dictionary(uniqueKeysWithValues: Feed.allCases.map {
-            ($0, FeedStore(feed: $0, client: services.hackerNews))
+            ($0, FeedStore(feed: $0, client: services.hackerNews, archive: services.archive, previews: services.previews))
         })
     }
 
@@ -62,25 +51,30 @@ public final class Reader {
         stores[feed]!
     }
 
-    /// The open story, for the selection of a list. Selecting another story opens it.
-    public var selectedStoryID: Story.ID? {
-        get { article?.id }
-        set {
-            // A list also reports that nothing is selected, for example while it reloads. That closes nothing.
-            guard let story = store(for: feed).stories.first(where: { $0.id == newValue }) else { return }
-            open(story)
-        }
+    /// Makes sure that there are stories to show, and that they are not too old.
+    ///
+    /// Behind an article, this waits until the reader closes it. The column beside it shows the same stories.
+    public func updateNews() {
+        isUpdateDue = article != nil
+        if !isUpdateDue { store(for: feed).update() }
     }
 
-    /// The open article, for a layout where every feed has its own navigation. Setting `nil` closes it.
-    public subscript(articleIn feed: Feed) -> Article? {
-        get { feed == self.feed ? article : nil }
-        set { if newValue == nil, feed == self.feed { closeArticle() } }
+    /// Whether an article is in front of the stories of a feed, for its navigation.
+    public subscript(hasArticleIn feed: Feed) -> Bool {
+        get { feed == self.feed && article != nil }
+        set { if !newValue, feed == self.feed { closeArticle() } }
     }
+
+    /// The open article, or the last one while it leaves the screen.
+    public var lastArticle: Article? { article ?? closedArticle }
 
     /// Shows a story. The panel stays as it is, but a new summary waits until the reader asks for it.
-    func open(_ story: Story) {
+    public func open(_ story: Story) {
         guard article?.id != story.id else { return }
+        let store = store(for: feed)
+        if store.stopUpdate() { isUpdateDue = true }
+        // The story after the last one has to be there when the reader wants to go on.
+        if story.id == store.stories.last?.id { store.loadNextPage() }
         article?.pause()
         profileID = nil
         if let closedArticle, closedArticle.id == story.id {
@@ -104,9 +98,20 @@ public final class Reader {
         self.article = nil
         profileID = nil
         keepsPanel = false
-        panel = .comments
-        keepsNews = true
+        chosenPanel = .comments
+        if isUpdateDue { updateNews() }
     }
+
+    /// The story before (-1) or after (1) the open one, in the order of the feed.
+    public func neighbor(_ distance: Int) -> Story? {
+        let stories = store(for: feed).stories
+        guard let index = stories.firstIndex(where: { $0.id == article?.id }), stories.indices.contains(index + distance)
+        else { return nil }
+        return stories[index + distance]
+    }
+
+    /// What the panel shows. A post without a page has no summary, so its comments are in that place.
+    public var panel: Panel { article?.summary == nil ? .comments : chosenPanel }
 
     /// Whether the comments or the summary are visible. They belong to an article, so there is no panel without one.
     public var isPanelOpen: Bool {
@@ -117,41 +122,52 @@ public final class Reader {
         }
     }
 
-    /// Whether the stories are visible.
-    public var showsNews: Bool {
-        guard article != nil else { return true }
-        return switch room {
-        case .oneColumn: false
-        case .twoColumns: keepsNews && !isPanelOpen
-        case .threeColumns: keepsNews
+    /// Whether a certain panel is visible, for the buttons that open and close it.
+    public subscript(isOpen panel: Panel) -> Bool {
+        get { isPanelOpen && self.panel == panel }
+        set { if newValue { show(panel) } else { isPanelOpen = false } }
+    }
+
+    /// Whether there is a column beside the article.
+    ///
+    /// It shows the other stories, and the panel in their place. So the article keeps its width when the panel opens. Without
+    /// the column, the panel is below the article, for the same reason.
+    public var hasColumn: Bool {
+        get { fitsColumn && keepsColumn }
+        set {
+            // The Mac also reports a column that is gone because there is no room, or because its article is closed. It has
+            // to come back with the room, and with the next article.
+            guard article != nil, newValue != hasColumn else { return }
+            keepsColumn = newValue
+            if !newValue { isPanelOpen = false }
         }
     }
 
-    /// Shows or hides the stories. Where they do not fit, the panel or the article makes room for them.
-    public func toggleNews() {
-        guard article != nil else { return }
-        if room == .oneColumn {
-            closeArticle()
-        } else {
-            keepsNews = !showsNews
-            if keepsNews, room == .twoColumns { isPanelOpen = false }
+    /// Whether the other stories are visible. Setting it has no effect without an article, because there is nothing else to
+    /// show.
+    public var showsNews: Bool {
+        get { article == nil || hasColumn && !isPanelOpen }
+        set {
+            guard article != nil, newValue != showsNews else { return }
+            if !newValue {
+                keepsColumn = false
+            } else if fitsColumn {
+                keepsColumn = true
+                isPanelOpen = false
+            } else {
+                closeArticle()
+            }
         }
     }
 
     /// Opens the panel. This also starts a summary that was never requested, because the reader asked to see it.
     public func show(_ panel: Panel) {
         guard let article else { return }
-        self.panel = panel
+        chosenPanel = panel
         isPanelOpen = true
         if panel == .summary, article.summary?.state == .notRequested {
             Task { await article.generateSummary() }
         }
-    }
-
-    /// The panel, for a control that switches between them. Selecting one has the same effect as `show(_:)`.
-    public var selectedPanel: Panel {
-        get { panel }
-        set { show(newValue) }
     }
 
     /// Closes what was opened last: a profile, then the panel, then the article.
@@ -163,5 +179,15 @@ public final class Reader {
         } else {
             closeArticle()
         }
+    }
+}
+
+extension Reader {
+    /// Whether there is room for a column beside an article, and still enough width for most web pages.
+    ///
+    /// - Parameter size: The size of the window, without its sidebar.
+    public nonisolated static func fitsColumn(in size: CGSize) -> Bool {
+        // A low window has no room for a panel below the article, so a little less width is enough.
+        size.width >= (size.height < 500 ? 760 : 960)
     }
 }

@@ -9,8 +9,7 @@ struct ReaderTests {
     private let reader: Reader
 
     init() async {
-        services = Services(transport: server, secrets: TemporarySecretStore(["openai": "secret"]), defaults: .temporary())
-        services.settings.activate("gpt-6-luna", from: .openAI)
+        services = Self.services(transport: server)
         reader = Reader(services: services)
 
         await server.story(1, kids: [10, 20])
@@ -21,6 +20,17 @@ struct ReaderTests {
         await server.story(2, title: "Ask HN", url: nil)
         await server.answer("/article", "<p>Page</p>")
         await answerAI("done")
+    }
+
+    private static func services(transport: any HTTPTransport, storyFolder: URL? = nil) -> Services {
+        let services = Services(
+            transport: transport,
+            secrets: TemporarySecretStore(["openai": "secret"]),
+            defaults: .temporary(),
+            storyFolder: storyFolder
+        )
+        services.settings.activate("gpt-6-luna", from: .openAI)
+        return services
     }
 
     private func answerAI(_ text: String, status: Int = 200) async {
@@ -55,16 +65,18 @@ struct ReaderTests {
         #expect(article.commentsPhase == .loaded)
         #expect(article.comments.map(\.id) == [10, 11, 12, 20])
         #expect(article.comments.map(\.replyCount) == [1, 1, 0, 0])
+        #expect(article.comments.map(\.endsThread) == [false, false, true, true])
         #expect(!reader.isPanelOpen)
     }
 
     @Test func `The panel stays open for the next story`() async throws {
+        await server.story(3)
         _ = try await open(1)
         reader.show(.summary)
-        let article = try await open(2)
+        let article = try await open(3)
         #expect(reader.isPanelOpen)
         #expect(reader.panel == .summary)
-        #expect(article.id == 2)
+        #expect(article.id == 3)
     }
 
     @Test func `Opening the same story again changes nothing`() async throws {
@@ -74,8 +86,6 @@ struct ReaderTests {
 
     @Test func `Going back closes the panel and then the article`() async throws {
         _ = try await open(1)
-        reader.toggleNews()
-        #expect(!reader.showsNews)
         reader.show(.summary)
         reader.goBack()
         #expect(!reader.isPanelOpen)
@@ -85,64 +95,128 @@ struct ReaderTests {
         #expect(reader.article == nil)
         #expect(reader.panel == .comments)
         reader.goBack()
-
-        _ = try await open(1)
         #expect(reader.showsNews)
     }
 
-    @Test func `The panel takes the place of the stories where only two columns fit`() async throws {
+    @Test func `The button of the open panel closes it`() async throws {
         _ = try await open(1)
-        reader.room = .twoColumns
+        reader[isOpen: .comments] = true
+        #expect(reader.isPanelOpen)
+        #expect(!reader[isOpen: .summary])
+
+        reader[isOpen: .summary] = true
+        #expect(reader.panel == .summary)
+        #expect(!reader[isOpen: .comments])
+
+        reader[isOpen: .summary] = false
+        #expect(!reader.isPanelOpen)
+        #expect(!reader[isOpen: .summary])
+    }
+
+    @Test(arguments: [
+        ("iPhone 18 Pro, sideways", CGSize(width: 750, height: 402), false),
+        ("iPhone Air, sideways", CGSize(width: 776, height: 420), true),
+        ("iPhone 18 Pro Max, sideways", CGSize(width: 832, height: 440), true),
+        ("iPad Air 11-inch, upright", CGSize(width: 820, height: 1180), false),
+        ("iPad Pro 13-inch, upright", CGSize(width: 1032, height: 1376), true),
+        ("iPad mini, sideways", CGSize(width: 1133, height: 744), true),
+        ("MacBook Air 13-inch, with a sidebar", CGSize(width: 1230, height: 870), true),
+    ])
+    func `A column fits beside an article in a wide window`(window: String, size: CGSize, fits: Bool) {
+        #expect(Reader.fitsColumn(in: size) == fits)
+    }
+
+    @Test func `The panel takes the place of the stories, so the article keeps its width`() async throws {
+        reader.fitsColumn = true
+        _ = try await open(1)
+        #expect(reader.hasColumn)
+        #expect(reader.showsNews)
+
         reader.show(.comments)
+        #expect(reader.hasColumn)
         #expect(!reader.showsNews)
 
-        reader.room = .threeColumns
-        #expect(reader.showsNews)
-
-        reader.room = .twoColumns
-        reader.goBack()
-        #expect(reader.showsNews)
-    }
-
-    @Test func `Bringing the stories back closes the panel where only two columns fit`() async throws {
-        _ = try await open(1)
-        reader.room = .twoColumns
-        reader.show(.comments)
-        reader.toggleNews()
-        #expect(reader.showsNews)
+        reader.showsNews = true
+        #expect(reader.hasColumn)
         #expect(!reader.isPanelOpen)
     }
 
-    @Test func `Stories that the reader hid stay hidden`() async throws {
+    @Test func `Hiding the stories gives the article the whole width`() async throws {
+        reader.fitsColumn = true
         _ = try await open(1)
-        reader.toggleNews()
+        reader.showsNews = false
+        #expect(!reader.hasColumn)
+
+        // The article keeps its width now as well. The panel is below it.
         reader.show(.comments)
+        #expect(!reader.hasColumn)
+        #expect(reader.isPanelOpen)
         reader.goBack()
         #expect(!reader.showsNews)
+
+        _ = try await open(2)
+        #expect(!reader.showsNews)
+        reader.showsNews = true
+        #expect(reader.hasColumn)
+    }
+
+    @Test func `Without the column, its panel is gone too`() async throws {
+        reader.fitsColumn = true
+        _ = try await open(1)
+        reader.show(.comments)
+        reader.hasColumn = false
+        #expect(!reader.isPanelOpen)
+        #expect(!reader.showsNews)
+        reader.hasColumn = true
+        #expect(reader.showsNews)
+    }
+
+    /// The Mac reports a column as closed when it leaves the screen together with its article.
+    @Test func `A column that leaves with its article is back for the next one`() async throws {
+        reader.fitsColumn = true
+        _ = try await open(1)
+        reader.feed = .new
+        reader.hasColumn = false
+        _ = try await open(2)
+        #expect(reader.hasColumn)
+    }
+
+    @Test func `Hidden stories stay hidden for the next article`() async throws {
+        reader.fitsColumn = true
+        _ = try await open(1)
+        reader.showsNews = false
+        reader.closeArticle()
+        // The front page is not the column.
+        #expect(reader.showsNews)
         _ = try await open(2)
         #expect(!reader.showsNews)
     }
 
-    @Test func `The stories cannot be hidden without an article`() {
-        reader.toggleNews()
+    @Test func `The column comes back when the window is wide enough again`() async throws {
+        reader.fitsColumn = true
+        _ = try await open(1)
+        reader.fitsColumn = false
+        #expect(!reader.hasColumn)
+        reader.hasColumn = false
+        reader.fitsColumn = true
+        #expect(reader.hasColumn)
+    }
+
+    @Test func `The stories cannot be hidden without an article`() async throws {
+        reader.showsNews = false
+        reader.fitsColumn = true
+        #expect(reader.showsNews)
+        _ = try await open(1)
         #expect(reader.showsNews)
     }
 
-    @Test func `Where one column fits, the stories replace the article`() async throws {
+    @Test func `Without room for a column, showing the stories closes the article`() async throws {
         _ = try await open(1)
-        reader.room = .oneColumn
         #expect(!reader.showsNews)
-        reader.toggleNews()
+        reader.show(.comments)
+        #expect(!reader.hasColumn)
+        reader.showsNews = true
         #expect(reader.article == nil)
-        #expect(reader.showsNews)
-    }
-
-    @Test func `Hidden stories come back after a time with one column`() async throws {
-        _ = try await open(1)
-        reader.toggleNews()
-        reader.room = .oneColumn
-        reader.room = .threeColumns
-        #expect(reader.showsNews)
     }
 
     @Test func `Going back closes a profile first`() async throws {
@@ -158,35 +232,53 @@ struct ReaderTests {
         #expect(reader.profileID == nil)
     }
 
-    @Test func `Selecting a story in the list opens it`() async throws {
-        await server.feed(.top, [1, 2])
-        await reader.store(for: .top).load()
-        reader.selectedStoryID = 2
-        #expect(reader.article?.id == 2)
+    @Test func `The neighbors of a story are the ones before and after it in the feed`() async throws {
+        await server.feed(.top, [2, 1])
+        reader.updateNews()
+        try await eventually { reader.store(for: .top).phase == .loaded }
+        #expect(reader.neighbor(1) == nil)
 
-        reader.selectedStoryID = nil
-        reader.selectedStoryID = 99
-        #expect(reader.article?.id == 2)
+        _ = try await open(2)
+        #expect(reader.neighbor(-1) == nil)
+        #expect(reader.neighbor(1)?.id == 1)
+        reader.open(try #require(reader.neighbor(1)))
+        #expect(reader.neighbor(1) == nil)
+        #expect(reader.neighbor(-1)?.id == 2)
+    }
+
+    @Test func `After the last loaded story comes the next page`() async throws {
+        for id in 1...21 { await server.story(id) }
+        await server.feed(.top, Array(1...21))
+        reader.updateNews()
+        try await eventually { reader.store(for: .top).phase == .loaded }
+
+        _ = try await open(19)
+        #expect(reader.store(for: .top).nextPage == .available)
+        _ = try await open(20)
+        try await eventually { reader.neighbor(1)?.id == 21 }
+    }
+
+    @Test func `Another feed starts with its stories`() async throws {
+        let article = try await open(1)
+        reader.show(.comments)
+        reader.feed = .ask
+        #expect(reader.article == nil)
+        reader.feed = .top
+        #expect(reader.article == nil)
+        #expect(try await open(1) === article)
     }
 
     @Test func `Only the feed on screen shows the article`() async throws {
+        #expect(reader.lastArticle == nil)
         let article = try await open(1)
-        #expect(reader[articleIn: .top] === article)
-        #expect(reader[articleIn: .new] == nil)
+        #expect(reader[hasArticleIn: .top])
+        #expect(!reader[hasArticleIn: .new])
 
-        reader[articleIn: .new] = nil
+        reader[hasArticleIn: .new] = false
         #expect(reader.article === article)
-        reader[articleIn: .top] = nil
+        reader[hasArticleIn: .top] = false
         #expect(reader.article == nil)
-    }
-
-    @Test func `The feed stays while the list of stories changes its size`() {
-        reader.isNewsResizing = true
-        reader.feed = .ask
-        #expect(reader.feed == .top)
-        reader.isNewsResizing = false
-        reader.feed = .ask
-        #expect(reader.feed == .ask)
+        #expect(reader.lastArticle === article)
     }
 
     @Test func `The panel needs an article`() {
@@ -194,10 +286,44 @@ struct ReaderTests {
         #expect(!reader.isPanelOpen)
     }
 
+    @Test func `Stories wait behind an article`() async throws {
+        await server.feed(.top, [1])
+        _ = try await open(2)
+        reader.updateNews()
+        #expect(reader.store(for: .top).phase == .idle)
+        reader.closeArticle()
+        try await eventually { reader.store(for: .top).phase == .loaded }
+
+        // Another feed closes the article, so it does not wait.
+        await server.feed(.new, [2])
+        _ = try await open(2)
+        reader.feed = .new
+        try await eventually { reader.store(for: .new).phase == .loaded }
+    }
+
+    @Test func `An article stops a refresh that the reader has not asked for`() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let services = Self.services(transport: server, storyFolder: folder)
+        let reader = Reader(services: services)
+        let story = try #require(await services.hackerNews.story(1))
+        await services.archive.save(.init(stories: [story], remainingIDs: [], date: .now - 20 * 60), of: .top)
+        await server.feed(.top, [2])
+        await server.hold("item/2.json")
+        reader.updateNews()
+        try await eventually { await server.count("item/2.json") == 1 }
+
+        reader.open(story)
+        #expect(!reader.store(for: .top).isRefreshing)
+        await server.release("item/2.json")
+        reader.closeArticle()
+        try await eventually { reader.store(for: .top).stories.map(\.id) == [2] }
+    }
+
     @Test func `A story that was closed by mistake comes back as it was`() async throws {
         let article = try await openWithComments(1)
         article.topCommentID = 20
-        await article.comments[0].toggleTranslation()
+        await article.setTranslated(true, for: .comment(article.comments[0]))
         await article.generateSummary()
         reader.show(.summary)
         reader.closeArticle()
@@ -240,8 +366,8 @@ struct ReaderTests {
 
     @Test func `Reloading brings new comments and keeps the translations of the others`() async throws {
         let article = try await openWithComments(1)
-        await article.comments[0].toggleTranslation()
-        await article.comments[3].toggleTranslation()
+        await article.setTranslated(true, for: .comment(article.comments[0]))
+        await article.setTranslated(true, for: .comment(article.comments[3]))
         #expect(article.comments.map(\.visibleTranslation) == ["done", nil, nil, "done"])
 
         await server.story(1, title: "New title", kids: [20, 10])
@@ -252,6 +378,7 @@ struct ReaderTests {
         #expect(article.story.title == "New title")
         #expect(article.comments.map(\.id) == [20, 21, 10])
         #expect(article.comments.map(\.replyCount) == [1, 0, 0])
+        #expect(article.comments.map(\.endsThread) == [false, true, true])
         #expect(article.comments.map(\.visibleTranslation) == ["done", nil, nil])
     }
 
@@ -327,10 +454,17 @@ struct ReaderTests {
         #expect(summary.state == .notRequested)
     }
 
-    @Test func `A post without a page has no summary`() async throws {
-        #expect(try await open(2).summary == nil)
+    @Test func `A post without a page shows its comments in place of a summary`() async throws {
+        _ = try await open(1)
         reader.show(.summary)
-        #expect(reader.panel == .summary)
+        #expect(try await open(2).summary == nil)
+        #expect(reader.panel == .comments)
+        #expect(reader[isOpen: .comments])
+        #expect(!reader[isOpen: .summary])
+
+        // The reader still wants to see a summary where there is one.
+        _ = try await open(1)
+        #expect(reader[isOpen: .summary])
     }
 
     @Test func `A failed summary can be tried again`() async throws {
@@ -346,73 +480,163 @@ struct ReaderTests {
     // MARK: Translation
 
     @Test func `A translation is requested once and then only shown or hidden`() async throws {
-        let comment = try #require(try await openWithComments(1).comments.first)
+        let article = try await openWithComments(1)
+        let comment = article.comments[0]
         #expect(comment.visibleTranslation == nil)
-        await comment.toggleTranslation()
+        await article.setTranslated(true, for: .comment(comment))
         #expect(comment.visibleTranslation == "done")
-        await comment.toggleTranslation()
+        #expect(comment.isException)
+        await article.setTranslated(false, for: .comment(comment))
         #expect(comment.visibleTranslation == nil)
-        await comment.toggleTranslation()
+        #expect(!comment.isException)
+        await article.setTranslated(true, for: .comment(comment))
         #expect(comment.visibleTranslation == "done")
         #expect(await server.count(chat) == 1)
     }
 
-    @Test func `Translating replies covers the whole thread below`() async throws {
+    @Test func `Only comments that the reader has seen are translated`() async throws {
         let article = try await openWithComments(1)
-        await article.translateReplies(to: article.comments[0])
-        #expect(article.comments.map { $0.visibleTranslation != nil } == [false, true, true, false])
-        #expect(!article.comments[0].isTranslatingReplies)
+        article.translateSeen(article.comments[0])
+        await article.setTranslated(true, for: .discussion)
+        #expect(article.prefersTranslation)
+        #expect(article.comments.allSatisfy { $0.needsTranslation })
+
+        article.translateSeen(article.comments[1])
+        try await eventually { article.comments[1].visibleTranslation == "done" }
+        article.translateSeen(article.comments[1])
+        #expect(article.comments.map { $0.visibleTranslation != nil } == [false, true, false, false])
+        #expect(await server.count(chat) == 1)
+
+        await article.setTranslated(false, for: .discussion)
+        #expect(!article.prefersTranslation)
+        #expect(article.comments.allSatisfy { $0.visibleTranslation == nil && !$0.needsTranslation })
     }
 
-    @Test func `One failure does not stop the other replies`() async throws {
+    @Test func `The replies to a comment can be translated without it`() async throws {
+        let article = try await openWithComments(1)
+        await article.setTranslated(true, for: .replies(article.comments[0]))
+        #expect(article.comments.map(\.prefersTranslation) == [false, true, true, false])
+        #expect(article.comments.map(\.prefersTranslatedReplies) == [true, true, true, false])
+        #expect(!article.comments.contains { $0.isException })
+    }
+
+    @Test func `The latest choice counts`() async throws {
+        let article = try await openWithComments(1)
+        await article.setTranslated(true, for: .discussion)
+        await article.setTranslated(false, for: .comment(article.comments[2]))
+        #expect(article.comments.map(\.isException) == [false, false, true, false])
+        await article.setTranslated(false, for: .replies(article.comments[0]))
+        #expect(article.comments.map(\.prefersTranslation) == [true, false, false, true])
+        #expect(!article.comments.contains { $0.isException })
+        await article.setTranslated(true, for: .discussion)
+        #expect(article.comments.allSatisfy { $0.prefersTranslation })
+    }
+
+    @Test func `New comments follow the choice for their thread`() async throws {
+        let article = try await openWithComments(1)
+        await article.setTranslated(true, for: .discussion)
+        await article.setTranslated(false, for: .replies(article.comments[0]))
+        await server.story(1, kids: [10, 20, 30])
+        await server.comment(12, text: "Nested", kids: [13])
+        await server.comment(13)
+        await server.comment(30)
+        await article.refreshComments()
+        #expect(article.comments.map(\.id) == [10, 11, 12, 13, 20, 30])
+        #expect(article.comments.map(\.prefersTranslation) == [true, false, false, false, true, true])
+    }
+
+    @Test func `One failure does not stop the other translations`() async throws {
         await serveLongThread()
-        let article = try await openWithComments(3)
+        let story = try await openWithComments(3).story
 
         let picky = PickyModel(server: server, rejects: "Reply 105")
-        let services = Services(transport: picky, secrets: TemporarySecretStore(["openai": "secret"]), defaults: .temporary())
-        services.settings.activate("gpt-6-luna", from: .openAI)
-        let other = Article(story: article.story, client: services.hackerNews, assistant: services.assistant, settings: services.settings)
-        try await eventually { other.commentsPhase == .loaded }
-        #expect(await other.translateReplies(to: other.comments[0]) == .provider(message: "No."))
-        #expect(other.comments.count { $0.visibleTranslation != nil } == 19)
-        #expect(other.comments.first { $0.id == 105 }?.translation.state == .failed(.provider(message: "No.")))
+        let services = Self.services(transport: picky)
+        let article = Article(
+            story: story, client: services.hackerNews, assistant: services.assistant, settings: services.settings
+        )
+        try await eventually { article.commentsPhase == .loaded }
+        await article.setTranslated(true, for: .discussion)
+        for comment in article.comments { article.translateSeen(comment) }
+        try await eventually { article.comments.count { $0.visibleTranslation != nil } == 20 }
+        let failed = try #require(article.comments.first { $0.id == 105 })
+        #expect(failed.translation.state == .failed(.provider(message: "No.")))
+        #expect(article.prefersTranslation)
+        #expect(article.translationFailure == nil)
         #expect(await picky.mostAtOnce <= 6)
     }
 
-    @Test func `Closing the article ends the translation of a thread`() async throws {
+    @Test func `Several failures in a row end the translation`() async throws {
         await serveLongThread()
         let article = try await openWithComments(3)
+        await article.setTranslated(true, for: .discussion)
+        article.translateSeen(article.comments[0])
+        try await eventually { article.comments[0].visibleTranslation != nil }
+
+        await answerAI("", status: 500)
+        for comment in article.comments { article.translateSeen(comment) }
+        try await eventually { article.translationFailure == .connection(.status(500)) }
+        #expect(!article.prefersTranslation)
+        #expect(article.comments.map(\.prefersTranslation) == [true] + Array(repeating: false, count: 20))
+        #expect(article.comments[0].isException)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(await server.count(chat) < 12)
+
+        // The next choice counts for the comments that failed too.
+        await answerAI("done")
+        await article.setTranslated(true, for: .discussion)
+        #expect(article.comments.dropFirst().allSatisfy { $0.needsTranslation })
+        for comment in article.comments { article.translateSeen(comment) }
+        try await eventually { article.comments.allSatisfy { $0.visibleTranslation == "done" } }
+    }
+
+    @Test func `A rejected key ends the translation at once`() async throws {
+        await answerAI("", status: 401)
+        let article = try await openWithComments(1)
+        await article.setTranslated(true, for: .discussion)
+        article.translateSeen(article.comments[0])
+        try await eventually { article.translationFailure == .keyRejected }
+        #expect(!article.prefersTranslation)
+        #expect(!article.comments.contains { $0.needsTranslation })
+    }
+
+    @Test func `Closing the article ends its translation`() async throws {
+        await serveLongThread()
+        let article = try await openWithComments(3)
+        await article.setTranslated(true, for: .discussion)
 
         await server.hold(chat)
-        async let translation = article.translateReplies(to: article.comments[0])
+        for comment in article.comments { article.translateSeen(comment) }
         try await eventually { await server.count(chat) == 6 }
         reader.closeArticle()
         await server.release(chat)
-        _ = await translation
+        try await eventually { article.comments.count { $0.visibleTranslation != nil } == 6 }
+        try await Task.sleep(for: .milliseconds(20))
         #expect(await server.count(chat) == 6)
 
         _ = try await openWithComments(3)
-        await article.translateReplies(to: article.comments[0])
-        #expect(await server.count(chat) == 20)
+        for comment in article.comments { article.translateSeen(comment) }
+        try await eventually { article.comments.allSatisfy { $0.visibleTranslation != nil } }
+        #expect(await server.count(chat) == 21)
     }
 
     @Test func `New settings withdraw answers without asking again`() async throws {
         let article = try await openWithComments(1)
         let summary = try #require(article.summary)
         await summary.generate()
-        await article.comments[0].toggleTranslation()
+        await article.setTranslated(true, for: .comment(article.comments[0]))
 
         services.settings.language = .korean
         #expect(summary.state == .notRequested)
         #expect(article.comments[0].visibleTranslation == nil)
-        #expect(article.comments.count == 4)
+        #expect(article.comments.map(\.needsTranslation) == [true, false, false, false])
         #expect(await server.count(chat) == 2)
     }
 
     @Test func `An answer for old settings arrives in vain`() async throws {
-        let comment = try #require(try await openWithComments(1).comments.first)
+        let article = try await openWithComments(1)
+        let comment = article.comments[0]
         await server.hold(chat)
-        async let translation: Void = comment.toggleTranslation()
+        async let translation: Void = article.setTranslated(true, for: .comment(comment))
         try await eventually { await server.count(chat) == 1 }
         #expect(comment.translation.state == .loading)
 
@@ -421,35 +645,37 @@ struct ReaderTests {
         try await services.settings.saveKey("secret", for: .anthropic)
         services.settings.activate("claude-haiku-5-5", from: .anthropic)
         await server.answer("/v1/messages", #"{"content":[{"type":"text","text":"new"}]}"#)
-        await comment.toggleTranslation()
+        await article.setTranslated(true, for: .comment(comment))
 
         await server.release(chat)
         await translation
         #expect(comment.visibleTranslation == "new")
     }
 
-    @Test func `New settings end the translation of a thread`() async throws {
-        await serveLongThread()
-        let article = try await openWithComments(3)
-        await server.hold(chat)
-        async let translation = article.translateReplies(to: article.comments[0])
-        try await eventually { await server.count(chat) == 6 }
-        #expect(article.comments[0].isTranslatingReplies)
-        services.settings.display = .paragraphPairs
-        #expect(!article.comments[0].isTranslatingReplies)
-        await server.release(chat)
-        _ = await translation
-        #expect(await server.count(chat) == 6)
-        #expect(article.comments.allSatisfy { $0.translation.state == .notRequested })
+    @Test func `Without a key, a translation only leads to the settings`() async throws {
+        try await services.settings.removeKey(for: .openAI)
+        let article = try await openWithComments(1)
+        for scope in [.discussion, .replies(article.comments[0]), .comment(article.comments[0])] as [Article.TranslationScope] {
+            await article.setTranslated(true, for: scope)
+            #expect(article.translationFailure == .missingKey)
+            article.translationFailure = nil
+        }
+        #expect(AIFailure.missingKey.needsSettings)
+        #expect(!article.prefersTranslation)
+        #expect(!article.comments.contains { $0.prefersTranslation })
+        #expect(await server.count(chat) == 0)
     }
 
-    @Test func `A missing key leads to the settings`() async throws {
-        try await services.settings.removeKey(for: .openAI)
-        let comment = try #require(try await openWithComments(1).comments.first)
-        await comment.toggleTranslation()
-        #expect(comment.translation.state == .failed(.missingKey))
-        #expect(AIFailure.missingKey.needsSettings)
-        #expect(await server.count(chat) == 0)
+    @Test func `A translation of one comment says why it failed`() async throws {
+        await answerAI("", status: 500)
+        let article = try await openWithComments(1)
+        await article.setTranslated(true, for: .comment(article.comments[0]))
+        #expect(article.translationFailure == .connection(.status(500)))
+
+        await answerAI("done")
+        await article.setTranslated(true, for: .comment(article.comments[0]))
+        #expect(article.translationFailure == nil)
+        #expect(article.comments[0].visibleTranslation == "done")
     }
 }
 

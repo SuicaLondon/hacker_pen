@@ -9,18 +9,28 @@ final class CompactLayoutTests: ReaderTestCase {
         let back = reader.button("BackButton")
         XCTAssertTrue(back.appears())
 
-        reader.article.swipeUp()
+        reader.page.swipeUp()
         XCTAssertTrue(back.disappears())
         reader.swipeFromEdge()
 
         XCTAssertTrue(reader.story("Show how a compiler works").appears())
     }
 
-    func testArticleStaysBehindItsComments() {
+    func testArticleStaysWhereItIsAndScrollsAboveItsComments() {
         reader.story("What are you reading?").tapWhenReady()
-        reader.button("Comments (0)").tapWhenReady()
+        let article = reader.text("Something about compilers.")
+        XCTAssertTrue(article.appears())
+        let place = article.frame
+
+        reader.panelButton("Comments (0)").tapWhenReady()
         XCTAssertTrue(reader.text("No comments yet").appears())
-        reader.button("Close discussion").tapWhenReady()
-        XCTAssertTrue(reader.text("Something about compilers.").appears())
+        XCTAssertEqual(article.frame, place)
+        reader.drag(article, by: -100)
+        XCTAssertLessThan(article.frame.minY, place.minY)
+        XCTAssertTrue(reader.text("No comments yet").exists)
+
+        reader.button("Close").tapWhenReady()
+        XCTAssertTrue(reader.text("No comments yet").disappears())
+        XCTAssertTrue(article.exists)
     }
 }

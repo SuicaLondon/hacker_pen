@@ -2,21 +2,30 @@ import HackerPenKit
 import SwiftUI
 
 #if os(macOS)
-/// The content of the settings window.
+/// The content of the settings window. It is as high as the page that is open.
 struct SettingsView: View {
+    private static let scrollingPageHeight: CGFloat = 480
+
     var body: some View {
         TabView {
+            Tab("Reading", systemImage: "newspaper") {
+                ThemedForm { ReadingSections() }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Tab("AI", systemImage: "sparkles") {
                 SavedKeysReader { AIForm() }
+                    .frame(height: Self.scrollingPageHeight)
             }
             Tab("Translation", systemImage: "translate") {
                 ThemedForm { TranslationSection() }
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Tab("Privacy", systemImage: "hand.raised") {
                 PrivacyPolicyView()
+                    .frame(height: Self.scrollingPageHeight)
             }
         }
-        .frame(width: 560, height: 480)
+        .frame(width: 560)
     }
 }
 
@@ -58,7 +67,7 @@ struct SettingsView: View {
                     }
                 }
                 TranslationSection()
-                ReadingSection()
+                ReadingSections()
                 Section {
                     NavigationLink("Privacy Policy") {
                         PrivacyPolicyView()

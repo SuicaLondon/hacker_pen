@@ -27,6 +27,11 @@ public final class AIAnswer {
         revision == settings.revision ? latest : .notRequested
     }
 
+    /// Lets the next request happen as if there had been none before.
+    func forgetFailure() {
+        if case .failed = latest { latest = .notRequested }
+    }
+
     /// Asks the model, unless it is already answering.
     func generate() async {
         guard state != .loading else { return }

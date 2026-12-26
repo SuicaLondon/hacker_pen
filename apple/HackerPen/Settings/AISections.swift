@@ -44,7 +44,7 @@ private struct KeyRow: View {
             }
         } label: {
             Text(provider.name)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -75,7 +75,7 @@ struct ModelSections: View {
         if providers.isEmpty {
             Section {
                 Text("Add an API key to choose a model.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
         } else {
             ForEach(providers) { provider in
@@ -105,7 +105,7 @@ private struct ProviderModels: View {
                 ModelRow(model: unlistedModel, provider: provider)
                 Text("This model is outside the recommended list. Your selection is unchanged.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
             switch phase {
             case .loading:
@@ -113,14 +113,14 @@ private struct ProviderModels: View {
                     ProgressView()
                         .controlSize(.small)
                     Text("Loading models")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.inkMuted)
                 }
                 .task { await load() }
                 .announcesWaiting("Loading models")
             case .loaded(let models):
                 if models.isEmpty {
                     Text("No recommended lightweight models are available for this key.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.inkMuted)
                     Button("Retry") { phase = .loading }
                 }
                 ForEach(models, id: \.self) { model in
@@ -164,7 +164,7 @@ private struct ModelRow: View {
         } label: {
             HStack {
                 Text(model)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.ink)
                 Spacer()
                 Image(systemName: "checkmark")
                     .foregroundStyle(.brand)
