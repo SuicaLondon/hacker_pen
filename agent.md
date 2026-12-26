@@ -2,7 +2,45 @@
 
 ## Project
 
-Hacker Pen is a Flutter app for reading Hacker News. The project intentionally does not support Flutter Web; do not recreate or commit a `web/` directory.
+Hacker Pen is an app for reading Hacker News. There are two code bases:
+
+- `apple/`: the native SwiftUI app for iPhone, iPad and Mac.
+- Everything else: the Flutter app for Android, Linux and Windows.
+
+The project intentionally does not support Flutter Web; do not recreate or commit a `web/` directory.
+
+## Apple App
+
+Stack: SwiftUI, Swift 6, Observation, WebKit's `WebView` and `WebPage`, the Keychain, `UserDefaults` and Swift Testing. Do not add third-party packages.
+
+Read `PRODUCT.md` and `DESIGN.md` before you change how the app looks or behaves, and update `DESIGN.md` with it.
+
+- One multiplatform target runs on iOS, iPadOS and macOS 26 or later. Put newer API behind `if #available` and keep a version for 26.
+- Requests, parsing, settings and the state of a window belong in the `HackerPenKit` package. Views in `HackerPen/` only show them.
+- The layout follows the size of the window and never the device. `FrontPageLayout` decides how many stories fit side by side, and `Reader.fitsColumn(in:)` whether there is a column beside an article.
+- Opening, closing or switching the comments and the summary never changes the width or the scroll position of the article.
+- `ArticleView` is the same view in every layout and gets a new size in one step. A new view, for example after an iPhone turns, can make a web page lose its place.
+- What arrives late, such as a picture or a teaser, has its space from the start, so that nothing moves.
+- `FrontPageSection` decides which story gets a large place. Those with a picture are for photographs. A story without one is a block with its title and a quote.
+- A quote has to make sense alone. `Quote` takes only complete sentences, and none that begins with a word such as "it" or "but" in the middle of a comment.
+- Requests for link previews send no cookies, run no scripts, and stop when the reader turns them off.
+- Take colors from `Assets.xcassets/Palette` and distances from `Spacing`. The app is dark only, but every color needs a light value too.
+- Use the fonts in `Theme.swift`, by what a text is and not by its size. On iOS they follow the size the reader has chosen. Things to press are at least 44 points there.
+- Texts for the reader go through `Localizable.xcstrings`. Counts need a singular form.
+- Tests never use a real API key and never ask Hacker News or an AI provider. The package tests use `FakeServer` and `LocalServer`. The UI tests start the app with `-fixtures`, but articles still load from the web. They use XCTest, because Swift Testing works in UI tests only since Xcode 27.3 and the CI has 27.2.
+
+Run these before handing off changes:
+
+```sh
+cd apple
+swift test --package-path HackerPenKit
+xcodebuild build -project HackerPen.xcodeproj -scheme HackerPen -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project HackerPen.xcodeproj -scheme HackerPen -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:HackerPenUITests
+```
+
+When you change a layout or a keyboard shortcut, run the UI tests on an iPad simulator too. CI does the same in `.github/workflows/apple.yml`.
+
+The rest of this guide is about the Flutter app, except for Git Hygiene.
 
 ## Tech Stack
 
@@ -12,7 +50,7 @@ Hacker Pen is a Flutter app for reading Hacker News. The project intentionally d
 - Hacker News data access uses `http`, repository classes, and `cached_query` for in-memory server-state caching.
 - Detail pages can use `webview_flutter` where embedded web content is required.
 - AI settings and secrets use `shared_preferences` and `flutter_secure_storage`.
-- Supported platform targets are iOS, Android, macOS, Linux, and Windows. Flutter Web is intentionally unsupported.
+- Supported platform targets are Android, Linux, and Windows. Apple platforms have the native app, and Flutter Web is intentionally unsupported.
 
 ## Toolchain
 
@@ -29,7 +67,7 @@ Common commands:
 
 ```sh
 fvm flutter pub get
-fvm dart format lib test
+fvm dart format lib test tool
 fvm flutter analyze
 fvm flutter test
 ```
@@ -37,9 +75,7 @@ fvm flutter test
 Run targets:
 
 ```sh
-fvm flutter run -d ios
 fvm flutter run -d android
-fvm flutter run -d macos
 fvm flutter run -d linux
 fvm flutter run -d windows
 ```
@@ -58,13 +94,20 @@ lib/
   src/
     app.dart
     core/
+      ai/
       api/
+      design_system/
       domain/
+      navigation/
+      platform/
+      settings/
       theme/
       utils/
     features/
       item_detail/
       items/
+      reading/
+      settings/
 ```
 
 Guidelines:
@@ -95,6 +138,7 @@ CI is defined in `.github/workflows/flutter.yml` and should run:
 
 ```sh
 fvm flutter pub get
+fvm dart format --output=none --set-exit-if-changed lib test tool
 fvm flutter analyze
 fvm flutter test
 ```
@@ -102,7 +146,7 @@ fvm flutter test
 The minimum expected local verification before handing off changes is:
 
 ```sh
-fvm dart format lib test
+fvm dart format lib test tool
 fvm flutter analyze
 fvm flutter test
 ```
@@ -112,8 +156,6 @@ Network requests are cached in memory with `cached_query`. Keep cache keys stabl
 ## Platform Notes
 
 - Android requires `android.permission.INTERNET` in the main manifest because the app calls the Hacker News API.
-- macOS requires `com.apple.security.network.client` in entitlements for sandboxed network access.
-- iOS uses the default network policy for HTTPS requests to the Hacker News API.
 - Web is intentionally removed.
 
 ## Git Hygiene
@@ -141,5 +183,4 @@ Do not commit:
 - `.fvm/`
 - `build/`
 - IDE workspace state such as `.idea/` and `xcuserdata/`
-- generated Flutter environment files such as `Generated.xcconfig` and `flutter_export_environment.sh`
 - local Android files such as `local.properties`

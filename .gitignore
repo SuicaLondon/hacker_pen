@@ -8,6 +8,7 @@
 .build/
 .buildlog/
 .history
+.impeccable/
 .svn/
 .swiftpm/
 migrate_working_dir/
@@ -25,7 +26,6 @@ migrate_working_dir/
 
 # Flutter/Dart/Pub related
 **/doc/api/
-**/ios/Flutter/.last_build_id
 .dart_tool/
 .fvm/
 !.fvmrc

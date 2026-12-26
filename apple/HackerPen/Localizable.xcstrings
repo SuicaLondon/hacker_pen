@@ -1,0 +1,363 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "%@ API key" : {},
+    "%@ models" : {},
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld pts · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %#@points@ · %3$@ · %4$@"
+          },
+          "substitutions" : {
+            "points" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg pt"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg pts"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%lld Comments" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Comment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Comments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld comments" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld comment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld comments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days ago" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days ago"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld keys saved" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld key saved"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld keys saved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld points" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld point"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld points"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld replies" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reply"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld replies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lldd ago" : {},
+    "%lldh ago" : {},
+    "%lldm ago" : {},
+    "AI" : {},
+    "API key" : {},
+    "API key saved" : {},
+    "About" : {},
+    "Account" : {},
+    "Active model" : {},
+    "Add an AI API key in Settings first." : {},
+    "Add an API key to choose a model." : {},
+    "Add key" : {},
+    "Ask" : {
+      "comment" : "Short name of the list “Ask HN”."
+    },
+    "Ask HN" : {},
+    "Author of the story" : {},
+    "Back" : {},
+    "Back to the page" : {},
+    "Best" : {
+      "comment" : "Short name of the list of best stories."
+    },
+    "Best Stories" : {},
+    "Cancel" : {},
+    "Changes are saved automatically." : {},
+    "Choose a provider and model in Settings first." : {},
+    "Close" : {},
+    "Comments" : {},
+    "Comments (%lld)" : {},
+    "Copied" : {},
+    "Copy" : {},
+    "Copy text" : {},
+    "Could not load models from this provider. Please try again." : {},
+    "Could not refresh this profile." : {},
+    "Could not refresh." : {},
+    "Could not save changes. Please try again." : {},
+    "Could not translate." : {},
+    "Dismiss" : {},
+    "Display" : {},
+    "Extend page to top" : {},
+    "Failed to load comments." : {},
+    "Failed to load settings." : {},
+    "Failed to load stories." : {},
+    "Failed to summarize." : {},
+    "Feed" : {},
+    "Fetching stories" : {},
+    "Generate summary" : {},
+    "Hacker News" : {},
+    "Hacker News user" : {},
+    "Hacker Pen asks the linked websites for their pictures and descriptions. They can see the request." : {},
+    "Hide Comments" : {},
+    "Hide News" : {},
+    "Hide Summary" : {},
+    "Hide key" : {},
+    "Joined" : {},
+    "Karma" : {},
+    "Language" : {},
+    "Level %lld" : {},
+    "Loading comments" : {},
+    "Loading models" : {},
+    "Loading more stories" : {},
+    "Loading page" : {},
+    "Loading profile" : {},
+    "Loading settings" : {},
+    "More" : {},
+    "New" : {
+      "comment" : "Short name of the list of new stories."
+    },
+    "New Stories" : {},
+    "New key" : {},
+    "Next Story" : {},
+    "No bio." : {},
+    "No comments yet" : {},
+    "No keys added" : {},
+    "No recommended lightweight models are available for this key." : {},
+    "No stories available" : {},
+    "No story text available." : {},
+    "Not now" : {},
+    "Not selected" : {},
+    "Not translated" : {},
+    "OP" : {
+      "comment" : "Short for “original poster”, beside a comment by the author of the story."
+    },
+    "One API key per provider. Keys are stored only on this device." : {},
+    "Open settings" : {},
+    "Opens the profile" : {},
+    "Paragraph pairs" : {},
+    "Previous Story" : {},
+    "Privacy" : {},
+    "Privacy Policy" : {},
+    "Profile" : {},
+    "Providers & keys" : {},
+    "Reading" : {},
+    "Refresh News" : {},
+    "Reload Comments" : {},
+    "Remove API key" : {},
+    "Remove the %@ API key?" : {},
+    "Replace key" : {},
+    "Replace original" : {},
+    "Retry" : {},
+    "Retry comments" : {},
+    "Retry summary" : {},
+    "Save" : {},
+    "Saved key" : {},
+    "Saved · %@" : {},
+    "Settings" : {},
+    "Settings…" : {},
+    "Show" : {
+      "comment" : "Short name of the list “Show HN”."
+    },
+    "Show Comments" : {},
+    "Show HN" : {},
+    "Show News" : {},
+    "Show Summary" : {},
+    "Show comments" : {},
+    "Show each original paragraph followed by its translation." : {},
+    "Show either the original comment or its translation." : {},
+    "Show key" : {},
+    "Show link previews" : {},
+    "Show original" : {},
+    "Show original replies" : {},
+    "Show profile" : {},
+    "Show translation" : {},
+    "Show web content behind the status bar when the header hides." : {},
+    "Showing the original" : {},
+    "Showing the translation" : {},
+    "Submitted" : {},
+    "Summaries and translations with %@ stop working until you add a key again." : {},
+    "Summary" : {},
+    "Summary ready" : {},
+    "The answer was too long and was cut off. Please try again." : {},
+    "The connection failed. Please try again." : {},
+    "The key is saved in the Keychain on this device. It is only sent to %@." : {},
+    "The model declined to answer. Try another model in Settings." : {},
+    "The model sent an empty answer. Please try again." : {},
+    "The page stopped working. It may need more memory than there is." : {},
+    "The provider rejected this API key. Check your key and permissions." : {},
+    "The server answered with error %@. Please try again." : {},
+    "The server sent an answer that Hacker Pen cannot read. Please try again." : {},
+    "The server took too long to answer. Please try again." : {},
+    "The web page could not be loaded. Please try again." : {},
+    "The web page has no text to summarize." : {},
+    "This model is outside the recommended list. Your selection is unchanged." : {},
+    "This story is not a web page." : {},
+    "Top" : {
+      "comment" : "Short name of the list of top stories."
+    },
+    "Top Stories" : {},
+    "Translate" : {},
+    "Translate replies" : {},
+    "Translating…" : {},
+    "Translation" : {},
+    "Try again" : {},
+    "Unable to load this page." : {},
+    "Unable to load user profile." : {},
+    "Untitled" : {
+      "comment" : "Title of a story that has none."
+    },
+    "Updated %@" : {},
+    "Updating…" : {},
+    "User not found." : {},
+    "Writing your summary…" : {},
+    "You appear to be offline. Check your connection and try again." : {},
+    "Your saved keys could not be read." : {},
+    "just now" : {},
+    "unknown" : {
+      "comment" : "Name of an author who is not known."
+    }
+  },
+  "version" : "1.0"
+}

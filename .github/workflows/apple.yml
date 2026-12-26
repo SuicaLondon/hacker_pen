@@ -1,0 +1,72 @@
+name: Apple
+
+on:
+  pull_request:
+    paths:
+      - apple/**
+      - assets/privacy_policy.txt
+      - .github/workflows/apple.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apple/**
+      - assets/privacy_policy.txt
+      - .github/workflows/apple.yml
+
+env:
+  # The newest Xcode on the runner that also has its simulators there.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+defaults:
+  run:
+    working-directory: apple
+
+jobs:
+  # One job for everything, because GitHub does not always have a Mac for each of several.
+  test:
+    name: Tests and Mac build
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Test the package
+        run: swift test --package-path HackerPenKit
+
+      - name: Build the Mac app
+        if: ${{ !cancelled() }}
+        run: >-
+          xcodebuild build
+          -project HackerPen.xcodeproj
+          -scheme HackerPen
+          -destination 'generic/platform=macOS'
+          CODE_SIGNING_ALLOWED=NO
+
+      # Simulators sometimes stall for half a minute, so a failed test gets two more tries.
+      # The time limit is shorter than that of the job, so that the results are kept when a simulator hangs.
+      - name: Run the UI tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        env:
+          NSUnbufferedIO: "YES" # Writes the log line by line.
+        run: >-
+          xcodebuild test
+          -project HackerPen.xcodeproj
+          -scheme HackerPen
+          -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2'
+          -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5),OS=27.2'
+          -maximum-concurrent-test-simulator-destinations 1
+          -only-testing:HackerPenUITests
+          -retry-tests-on-failure
+          -test-iterations 3
+          -resultBundlePath ui-tests.xcresult
+
+      - name: Keep the results of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-tests
+          path: apple/ui-tests.xcresult

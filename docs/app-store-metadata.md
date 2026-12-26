@@ -1,9 +1,9 @@
 # App Store metadata drafts
 
-Updated: October 5, 2026.
+Updated: December 26, 2026.
 
-These English drafts cover the existing reading and optional AI features on
-iPhone, iPad, and native macOS. They have not been uploaded. Do not submit until
+These English drafts cover the reading and optional AI features of the native app
+for iPhone, iPad and Mac. They have not been uploaded. Do not submit until
 the requirements in `app-store-readiness.md` are resolved and the text matches
 the final signed build.
 
@@ -30,13 +30,14 @@ checked before making any account changes.
 
 Read Hacker News with Hacker Pen, an independent reader for iPhone, iPad, and Mac.
 
-Browse public stories, follow comment threads, and explore user profiles. Read
-linked articles inside the app and keep the discussion close by. On larger
-windows, the reading workspace can show the story list, article, and comments
-together. Collapse the story list or article inspector to focus on reading.
-Comments and summary follow the selected article. iPhone keeps its familiar
-floating controls and bottom sheets. Narrow iPad windows use the same reading
-interface, with open panels adapting as the window is resized.
+Every list is a front page, with pictures and descriptions from the linked pages
+and quotes from the comments. Browse Top, New, Best, Ask and Show, follow comment
+threads, and look at user profiles.
+
+Linked articles open inside the app. The comments never get in the way of the
+article. On iPhone, they come up in a sheet, and the article above it still
+scrolls. On iPad and Mac, they open beside or below the article, which keeps its
+width. Open several windows to read more than one article at a time.
 
 Optional AI tools summarize linked articles and translate comments into your
 selected language. Connect your own OpenAI, Anthropic, or Google Gemini API key,
@@ -59,15 +60,15 @@ summaries and translations use your chosen provider.
 
 ## What's New
 
-- Adapt the reading workspace for iPad and Mac windows.
-- Keep the story list, article, and comments available together when space allows.
-- Collapse the story list and article inspector while preserving the article.
-- Use denser story rows and contextual article controls in larger windows.
-- Open Mac settings in a dedicated window with desktop controls.
-- Align desktop pane toolbars and keep directly clickable news categories.
-- Preserve the original phone controls and adapt iPad sheets when resizing.
-- Improve keyboard and pointer access to existing reading and settings actions.
-- Keep focused reading usable on narrow windows.
+- Hacker Pen is now a native app with the Liquid Glass design of iOS 26 and
+  macOS 26.
+- Every list is a front page with pictures, descriptions and quotes.
+- Lists load more stories as you scroll.
+- Comments appear as they arrive, with their links, italics and code.
+- iPad and Mac open several windows, each with its own article.
+- Newer AI models are available for summaries and translations.
+- The app needs iOS 26, iPadOS 26 or macOS 26. API keys and settings from earlier
+  versions have to be entered again.
 
 Use these notes only for an update. Omit the What's New field for an initial
 release if App Store Connect does not request it.
@@ -83,44 +84,42 @@ Hacker Pen is an independent, read-only client for public Hacker News content.
 There is no Hacker Pen account, login, posting, messaging, or in-app purchase.
 Reading stories, comments, and public user profiles does not require AI setup.
 
-The iOS build supports iPhone and iPad. The macOS build is a native Flutter Mac
-application with App Sandbox enabled. Its reading workspace adapts to available
-window width and supports keyboard and pointer input. Independent multiwindow
-state is not advertised.
+The app is written in SwiftUI for iPhone, iPad and Mac. The Mac app runs in the
+App Sandbox. iPad and Mac support several independent windows.
 
-Selecting a story opens Article. Its Comments/Summary inspector starts closed
-and opens from the article header. From 1120 logical pixels upward, News,
-Article, and the optional Inspector fit together. At 840–1119, opening Inspector
-temporarily collapses News; dismissing it restores News if previously enabled.
-Below 840, News leads to Article. iPad uses the original draggable bottom sheets;
-Mac retains desktop controls with an attached inspector. iPad sheets automatically
-become right-side inspectors when widened, retaining content and scroll positions.
-Phones retain the original mobile interface in portrait and landscape.
-Changing stories keeps an open inspector and follows the new article. Close
-Article returns to News and closes Inspector. Sidebar choices last for the
-current session; resizing keeps the reading context.
+Selecting a story opens its article. On iPhone, except a large one on its side,
+and in narrow iPad windows, the buttons at the bottom of the article open the
+comments and the summary in a sheet. Elsewhere, they are at the top right. In wide
+windows, the comments and the summary open in the column beside the article, in
+place of the other stories. In smaller windows they open below the article.
 
-On Mac and iPad hardware keyboards, Command + B toggles News and Command +
-Shift + B toggles the inspector. Command + R refreshes stories; Command + [ or
-Escape dismisses the inspector before closing Article. On Mac, the app menu's
-Settings… item and Command + comma open a separate settings window, keeping the
-reading window intact. Other platforms retain their existing settings access.
+With a keyboard, Command + B hides or shows the stories beside an article, and
+Command + Shift + B hides or shows the comments. Command + R refreshes the
+stories, Command + [ goes back, and Command + comma opens the settings.
 
-Article browsing uses an embedded WebView. NSAllowsArbitraryLoadsInWebContent
-is enabled because Hacker News links to independent third-party websites whose
-transport policies we do not control. Native AI-provider and Hacker News API
-connections use HTTPS; the exception is scoped to embedded web content.
+The front page requests the pages that the stories link to, and shows the picture
+and the description that each page has chosen for itself. Settings > Reading >
+Show link previews turns these requests off. The front page also quotes a few
+sentences from public Hacker News comments, with the names of their authors.
+
+Articles open in a WebKit view. NSAllowsArbitraryLoadsInWebContent is enabled
+because Hacker News links to independent third-party websites whose transport
+policies we do not control. The app tries HTTPS first. The exception covers only
+this web content. That includes a summary of a site without HTTPS, for which the
+app loads the page in a web view that is not on the screen. Requests to the Hacker
+News API and the AI providers always use HTTPS.
 
 AI summaries and translations are optional. To test them, open Settings >
-Providers & keys > Add API key, choose the supplied review provider, and save the
-dedicated review key supplied in App Review Information. Return to Active model,
-choose that provider, and select a model. Open a story and use Summary, or open
-comments and choose a translation action. Do not use a personal or production key.
-Provider requests are billed to the supplied provider account. The review key
-must remain active and funded throughout review and may be revoked afterward.
+Providers & keys, choose the supplied review provider, and save the dedicated
+review key supplied in App Review Information. Then open Active model and select
+a model. On the Mac, both are on the AI tab of the settings. Open a story and use
+Summary, or open the comments and use Translate. Do not use a personal or
+production key. Provider requests are billed to the supplied provider account.
+The review key must remain active and funded throughout review and may be revoked
+afterward.
 
 The app sends the selected article URL and extracted article text for summaries,
-or the selected comment text for translations, directly to the chosen provider.
+or the text of comments for translations, directly to the chosen provider.
 Keys are stored in the operating system's secure storage and can be removed in
 Settings > Providers & keys. The privacy policy is available in Settings >
 Privacy > Privacy Policy.
@@ -139,15 +138,16 @@ review setup is available, resolve it before submitting advertised AI features.
 
 Capture the final app in use, with API keys and private provider details hidden:
 
-1. iPhone story list and focused article/comments views.
-2. iPad portrait, landscape, and the available multi-pane reading workspace.
-3. Mac reading workspace with News + Article + Inspector, collapsed sidebars,
-   a narrower window, and the dedicated Settings window.
+1. iPhone front page, an article, and its comments in the sheet.
+2. iPad upright and on its side, with the front page and an article with its
+   comments. Upright, they are below the article on most iPads.
+3. Mac with the front page, an article and its comments, a narrower window, and
+   the settings window.
 4. Optional summary or translation using a funded test account and public content.
 
 Select the screenshot sizes required by the actual App Store Connect records at
-submission time. Keep metadata accurate for the shipped layout. Do not add a
-verified iPhone Duo claim, fictional device rendering, or multiwindow promise.
+submission time. Keep metadata accurate for the shipped layout. Do not claim
+support for iPhone Duo before a test on the device, and show no made-up devices.
 
 ## Apple references
 
