@@ -1,6 +1,6 @@
 # Apple platform release readiness
 
-Updated: December 25, 2026.
+Updated: December 26, 2026.
 
 The app for iPhone, iPad and Mac is the native SwiftUI app in `apple/`. It is not
 ready for the App Store until the open requirements below are resolved.
@@ -8,8 +8,8 @@ ready for the App Store until the open requirements below are resolved.
 ## What has been checked
 
 The checks in `README.md` pass on this revision. The app was also used by hand and
-by script on iOS 27.3 simulators of iPhone 18 Pro, iPad Pro 11-inch, iPad mini
-and iPhone Duo, and on a Mac with macOS 27.3.
+by script on iOS 27.3 simulators of iPhone 18 Pro, iPad Air 11-inch and 13-inch,
+iPad mini and iPhone Duo, and on a Mac with macOS 27.3.
 
 These things have not been checked:
 
@@ -32,8 +32,8 @@ These things have not been checked:
 - `NSAllowsArbitraryLoadsInWebContent` lets article pages load over HTTP, because
   the app has no influence on the sites that stories link to. The app tries HTTPS
   first. For the summary of a site without HTTPS, it loads the page once more in a
-  web view that is not on the screen. Requests to Hacker News and the AI providers
-  always use HTTPS. Explain this in the review notes.
+  web view that is not on the screen. Link previews and requests to Hacker News
+  and the AI providers always use HTTPS. Explain this in the review notes.
 - API keys are in the Keychain. The Mac app has the Keychain access group for
   that in `apple/Config/HackerPen-macOS.entitlements`.
 - `app-store-metadata.md` has drafts of the store texts and review notes. No App
@@ -43,12 +43,18 @@ These things have not been checked:
 
 `README.md` describes the layouts and the shortcuts. Check at least these:
 
+- The front page of every feed while its pictures arrive. Nothing moves, and the
+  place in the list is the same after an article.
 - iPhone upright: the header of an article hides while you scroll down, a swipe
   from the edge leads back, and the sheet with the comments opens at both heights.
 - iPhone on its side: the same, but the sheet has only its full height. A large
-  iPhone has two columns there instead of a sheet, and its header stays.
+  iPhone has a column there instead of a sheet, and its header stays.
 - iPad in both orientations, in Split View, and in a window that you resize
-  without a break. The article, its web page and all scroll positions stay.
+  without a break. The article, its web page and all scroll positions stay, but
+  the text of a web page can move by a few paragraphs when the width changes.
+  Upright, the comments are below the article on most iPads.
+- A long web page after you leave its article and open it again. It is at the same
+  line.
 - iPhone Duo closed, half open and open, with an article and its comments. The
   simulator does all of this, but do not advertise iPhone Duo before a test on
   the device.
@@ -78,7 +84,7 @@ Publish the same text at a public HTTPS address for App Store Connect.
 
 ## Hacker News content controls: deferred
 
-Hacker Pen is a read-only client for public Hacker News data. It does not offer posting, messaging, or an app account. The story lists and the comments leave out items marked `deleted` or `dead` by Hacker News. A story that is removed later stays until the list is refreshed.
+Hacker Pen is a read-only client for public Hacker News data. It does not offer posting, messaging, or an app account. The story lists, the comments and the quotes on the front page leave out items marked `deleted` or `dead` by Hacker News. A story or a quote that is removed later stays until the list is loaded again.
 
 Do not claim that the app already provides reporting or author blocking. Those features are absent. Apple Guideline 1.2 does not state a blanket exception for third-party read-only clients.
 

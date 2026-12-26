@@ -20,45 +20,63 @@ requires a provisioning profile.
 
 ### Layout
 
-News is the story list. The panel has the comments and the summary of the open
-article.
+Every feed has a front page with up to three stories side by side. Many show the
+picture and the description of the linked page, and others quote a comment. The
+feeds are in a tab bar on iPhone, in a tab bar or a sidebar on iPad, and in a
+sidebar on the Mac.
 
-| Window | Layout |
+A story opens its article. The panel has the comments and the summary of that
+article. It never changes the width of the web page, so the lines stay where they
+are.
+
+| Window, without its sidebar | Panel |
 | --- | --- |
-| iPhone, closed iPhone Duo, narrow iPad window | One screen at a time, with a tab for each feed and the panel in a resizable sheet |
-| iPad, open iPhone Duo, large iPhone on its side | News and article, or article and panel |
-| Half-open iPhone Duo with iOS 27.1 | Article on one side of the fold, panel on the other |
-| Mac below 720 points | One thing at a time |
-| Mac from 720 points | News and article, or article and panel |
-| iPad or Mac from 1100 points | News, article and panel |
+| iPhone (a large one only upright), closed iPhone Duo, narrow iPad window | In a sheet over the lower half. The article above it still scrolls. |
+| Less than 960 points wide | Below the article |
+| From 960 points, or from 760 if it is lower than 500 | In the column beside the article, in place of the other stories |
+| Half-open iPhone Duo with iOS 27.1 | In the same column, on the other side of the fold |
 
-Where only two columns fit, opening the panel hides News until the panel closes.
-Choosing another story keeps the panel open, but a new summary waits until you
-ask for it. Resizing, turning and folding keep the article, its web page and all
-scroll positions.
+You can hide the column to give the article the whole width. The panel then opens
+below the article, or in a sheet on an iPhone. Choosing another story keeps the
+panel open, but a new summary waits until you ask for it. A post without a page
+has no summary and shows its comments. Resizing, turning and folding keep the
+article, its web page and all scroll positions. A web page arranges its text again
+for another width, so there the text can move by a few paragraphs.
 
-Every window has its own feed, article and panel. A launch always starts with
-Top Stories. The app is dark only. Its colors already have light values for a
-later version.
+Every window has its own feed, article and panel. A launch starts with Top
+Stories. It shows the stories of the last launch while it loads new ones, unless
+they are more than an hour old. The app is dark only. Its colors already have
+light values for a later version.
+
+To get pictures and descriptions, the app asks the linked websites, without
+cookies and never in Low Data Mode. You can turn this off under
+**Settings → Reading → Show link previews**.
 
 | Shortcut | Action |
 | --- | --- |
 | Command + R | Refresh the stories |
+| Command + Shift + R | Reload the comments |
 | Command + , | Open the settings |
-| Command + B | Show or hide News |
-| Command + Shift + B | Show or hide the panel |
+| Command + Option + Down or Up | Open the next or the previous story |
+| Command + B | Show or hide the stories beside the article |
+| Command + Shift + B | Show or hide the comments |
+| Control + Command + S | Show or hide the sidebar, on iPad and Mac |
 | Command + [ | Close the profile, then the panel, then the article |
 | Escape | Close the panel, then the article |
 
 ### Source layout
 
 - `apple/HackerPenKit/`: a Swift package with everything that is not a view, such
-  as Hacker News and AI requests, settings, text parsing and the state of a
-  window.
+  as Hacker News and AI requests, link previews, settings, text parsing and the
+  state of a window.
 - `apple/HackerPen/`: the views, with one folder for each part of the screen.
-  `Window/` has the layouts, and `Design/` has the spacing, fonts and shared
-  parts. The colors are in `Assets.xcassets/Palette/`.
+  `Stories/` has the front page, `Window/` has the layouts of an article, and
+  `Design/` has the spacing, fonts and shared parts. The colors are in
+  `Assets.xcassets/Palette/`.
 - `apple/HackerPenUITests/`: the main flows on a phone and on a wide screen.
+
+[PRODUCT.md](PRODUCT.md) says what the app is for, and [DESIGN.md](DESIGN.md) how
+it looks and why.
 
 ### Checks
 

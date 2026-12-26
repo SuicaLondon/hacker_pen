@@ -13,11 +13,19 @@ The project intentionally does not support Flutter Web; do not recreate or commi
 
 Stack: SwiftUI, Swift 6, Observation, WebKit's `WebView` and `WebPage`, the Keychain, `UserDefaults` and Swift Testing. Do not add third-party packages.
 
+Read `PRODUCT.md` and `DESIGN.md` before you change how the app looks or behaves, and update `DESIGN.md` with it.
+
 - One multiplatform target runs on iOS, iPadOS and macOS 26 or later. Put newer API behind `if #available` and keep a version for 26.
 - Requests, parsing, settings and the state of a window belong in the `HackerPenKit` package. Views in `HackerPen/` only show them.
-- The layout follows the size of the window and never the device. `Reader.Room` decides what fits side by side.
+- The layout follows the size of the window and never the device. `FrontPageLayout` decides how many stories fit side by side, and `Reader.fitsColumn(in:)` whether there is a column beside an article.
+- Opening, closing or switching the comments and the summary never changes the width or the scroll position of the article.
+- `ArticleView` is the same view in every layout and gets a new size in one step. A new view, for example after an iPhone turns, can make a web page lose its place.
+- What arrives late, such as a picture or a teaser, has its space from the start, so that nothing moves.
+- `FrontPageSection` decides which story gets a large place. Those with a picture are for photographs. A story without one is a block with its title and a quote.
+- A quote has to make sense alone. `Quote` takes only complete sentences, and none that begins with a word such as "it" or "but" in the middle of a comment.
+- Requests for link previews send no cookies, run no scripts, and stop when the reader turns them off.
 - Take colors from `Assets.xcassets/Palette` and distances from `Spacing`. The app is dark only, but every color needs a light value too.
-- Use text styles, so that text follows the size the reader has chosen. Things to press are at least 44 points on iOS.
+- Use the fonts in `Theme.swift`, by what a text is and not by its size. On iOS they follow the size the reader has chosen. Things to press are at least 44 points there.
 - Texts for the reader go through `Localizable.xcstrings`. Counts need a singular form.
 - Tests never use a real API key and never ask Hacker News or an AI provider. The package tests use `FakeServer` and `LocalServer`. The UI tests start the app with `-fixtures`, but articles still load from the web. They use XCTest, because Swift Testing works in UI tests only since Xcode 27.3 and the CI has 27.2.
 
