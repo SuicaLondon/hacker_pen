@@ -1,9 +1,9 @@
 public import Foundation
 
 /// Text from Hacker News with its links, italics and code.
-public struct RichText: Hashable, Sendable {
-    public struct Block: Identifiable, Hashable, Sendable {
-        public enum Content: Hashable, Sendable {
+public struct RichText: Hashable, Codable, Sendable {
+    public struct Block: Identifiable, Hashable, Codable, Sendable {
+        public enum Content: Hashable, Codable, Sendable {
             case paragraph(AttributedString)
             case code(String)
         }
@@ -27,6 +27,12 @@ public struct RichText: Hashable, Sendable {
     /// The paragraphs separated by blank lines.
     public var plainText: String {
         blocks.map(\.plainText).joined(separator: "\n\n")
+    }
+
+    /// The paragraphs without the code between them.
+    var prose: String {
+        blocks.compactMap { if case .paragraph(let text) = $0.content { String(text.characters) } else { nil } }
+            .joined(separator: "\n\n")
     }
 
     init(html: String) {

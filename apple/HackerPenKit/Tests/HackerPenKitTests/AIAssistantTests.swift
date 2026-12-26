@@ -99,6 +99,14 @@ struct AIAssistantTests {
         #expect(sent.hasSuffix(text.suffix(3)))
     }
 
+    @Test func `Old pages mean the characters of Windows`() async throws {
+        let data = try #require("<p>It’s 5 € – “cheap”</p>".data(using: .windowsCP1252))
+        await server.answer("/article", data: data, headers: ["Content-Type": "text/html; charset=iso-8859-1"])
+        await serveAnswer("ok")
+        _ = try await AIAssistant(transport: server).summary(of: page, using: setup)
+        #expect(try await sentMessages().last?.hasSuffix("It’s 5 € – “cheap”") == true)
+    }
+
     @Test func `A page that names the wrong encoding is still read`() async throws {
         await server.answer("/article", "<p>Grüße</p>", headers: ["Content-Type": "text/html; charset=us-ascii"])
         await serveAnswer("ok")

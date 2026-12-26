@@ -50,7 +50,7 @@ struct AIClient: Sendable {
             request.timeoutInterval = 180
 
             let (data, response) = try await transport.send(request)
-            guard 200..<300 ~= response.statusCode else {
+            guard response.isSuccess else {
                 guard !api.rejectsKey(status: response.statusCode, data: data) else { throw AIFailure.keyRejected }
                 throw Self.failure(status: response.statusCode, data: data)
             }

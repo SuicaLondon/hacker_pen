@@ -47,10 +47,10 @@ struct AIAssistant: Sendable {
     @concurrent
     private func pageText(at url: URL) async throws -> String {
         let (data, response) = try await page(at: url)
-        guard 200..<300 ~= response.statusCode else { throw AIFailure.pageUnavailable }
+        guard response.isSuccess else { throw AIFailure.pageUnavailable }
         guard response.isText else { throw AIFailure.pageHasNoText }
 
-        let content = Self.decode(data, encodingName: response.textEncodingName)
+        let content = String(page: data, encodingName: response.textEncodingName)
         let text = response.isMarkup
             ? WebPageText.extract(from: content, limit: Self.maximumPageCharacters)
             : String(content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maximumPageCharacters))
@@ -64,42 +64,11 @@ struct AIAssistant: Sendable {
             components.scheme = "https"
             if let secureURL = components.url,
                let (data, response) = try? await transport.page(for: URLRequest(url: secureURL, timeoutInterval: 10)),
-               200..<300 ~= response.statusCode {
+               response.isSuccess {
                 return (data, response)
             }
             try Task.checkCancellation()
         }
         return try await transport.page(for: URLRequest(url: url))
-    }
-
-    private static func decode(_ data: Data, encodingName: String?) -> String {
-        if encodingName == nil, let text = String(data: data, encoding: .utf8) { return text }
-
-        if let name = encodingName ?? declaredEncodingName(in: data) {
-            let encoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
-            if encoding != kCFStringEncodingInvalidId {
-                let encoding = CFStringConvertEncodingToNSStringEncoding(encoding)
-                if let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) ?? String(data: data, encoding: .utf8) {
-                    return text
-                }
-                // An unusual or damaged character must not cost all the others.
-                var text: NSString?
-                NSString.stringEncoding(
-                    for: data,
-                    encodingOptions: [.suggestedEncodingsKey: [encoding], .useOnlySuggestedEncodingsKey: true],
-                    convertedString: &text,
-                    usedLossyConversion: nil
-                )
-                if let text { return text as String }
-            }
-        }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    /// Old pages often name their encoding only at the start of the document.
-    private static func declaredEncodingName(in data: Data) -> String? {
-        String(decoding: data.prefix(1_024), as: UTF8.self)
-            .firstMatch(of: /charset\s*=\s*["']?([\w\-]+)/.ignoresCase())
-            .map { String($0.1) }
     }
 }

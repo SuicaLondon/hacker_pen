@@ -11,9 +11,12 @@ final class LocalServer: Sendable {
         var body = Data()
         /// Whether something is still missing after the body. The connection stays open until `disconnect()`.
         var isUnfinished = false
+        /// Without this, the body ends with the connection.
+        var hasSize = true
 
         fileprivate var data: Data {
-            var lines = ["HTTP/1.1 \(status)", "Content-Length: \(body.count + (isUnfinished ? 1 : 0))", "Connection: close"]
+            var lines = ["HTTP/1.1 \(status)", "Connection: close"]
+            if hasSize { lines.append("Content-Length: \(body.count + (isUnfinished ? 1 : 0))") }
             lines += headers.map { "\($0): \($1)" }
             return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8) + body
         }
